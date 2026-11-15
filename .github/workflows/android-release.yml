@@ -21,27 +21,14 @@ name: Android Release
 # secrets (same file format local builds use) — app/build.gradle.kts
 # loads it at configuration time. Missing secrets → unsigned AAB
 # artifact, Play upload skipped.
+# Tags only. workflow_dispatch was removed deliberately: it needs nothing but a
+# write-scoped token, so a stolen PAT could run a full release and reach the
+# Play service-account secret without ever producing a signature. Staging is
+# expressed as a -stg tag, which the signed-tag guard below enforces.
 on:
   push:
     tags:
       - "app-v*"
-  workflow_dispatch:
-    inputs:
-      track:
-        description: "Play track: 'internal', or a closed-testing track name that already exists in Play Console"
-        required: false
-        default: internal
-        type: string
-      in_app_update_priority:
-        description: "In-app update priority 0–5 — 4 or higher makes the app force a full-screen update"
-        required: false
-        default: "0"
-        type: string
-      staging_build:
-        description: "Staging build: same app id/Play listing, staging host + launcher badge + '-staging' versionName"
-        required: false
-        default: "false"
-        type: boolean
 
 jobs:
   release:
@@ -52,6 +39,30 @@ jobs:
     name: Build & upload AAB
     runs-on: ubuntu-latest
     steps:
+      # Fail fast, before any secret is materialised: only an ANNOTATED tag
+      # whose signature GitHub verified may drive a release.
+      # `required_signatures` does NOT stop lightweight tags (a lightweight ref
+      # pointing at an already-signed commit passes), so assert it explicitly.
+      - name: Require annotated, signed tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::releases must run from a tag, got ${GITHUB_REF_TYPE}"; exit 1
+          fi
+          ref=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}")
+          type=$(jq -r .object.type <<<"$ref")
+          sha=$(jq -r .object.sha <<<"$ref")
+          if [ "$type" != "tag" ]; then
+            echo "::error::lightweight tag ${GITHUB_REF_NAME} rejected — push an annotated, signed tag"; exit 1
+          fi
+          verified=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${sha}" --jq .verification.verified)
+          if [ "$verified" != "true" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} signature is not verified"; exit 1
+          fi
+          echo "OK: ${GITHUB_REF_NAME} is annotated, signed and verified"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -90,9 +101,9 @@ jobs:
 
       - name: Read shared app version
         env:
-          PLAY_TRACK: ${{ inputs.track || 'internal' }}
-          PLAY_PRIORITY: ${{ inputs.in_app_update_priority || '0' }}
-          PLAY_STAGING_BUILD: ${{ inputs.staging_build || false }}
+          PLAY_TRACK: internal
+          PLAY_PRIORITY: "0"
+          PLAY_STAGING_BUILD: "false"
           PRODUCTION_SERVER_HOST: ${{ secrets.EXCHANGE_SERVER_HOST }}
           STAGING_SERVER_HOST: ${{ secrets.EXCHANGE_SERVER_HOST_STG }}
         run: |

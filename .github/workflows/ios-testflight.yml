@@ -21,17 +21,11 @@ name: iOS → TestFlight (asc)
 #   ASC_APP_ID           App id (auto-resolved from the bundle id when empty)
 #   TESTFLIGHT_GROUP     Beta group name — set to also distribute to testers
 
+# Tags only. workflow_dispatch was removed deliberately — it needs only a
+# write-scoped token, so a stolen PAT could build and upload to TestFlight
+# without a signature. Re-running an existing release is still possible via
+# "Re-run jobs" on the run page.
 on:
-  workflow_dispatch:
-    inputs:
-      skip_upload:
-        description: "Build & export only — do not upload to ASC"
-        type: boolean
-        default: false
-      wait_for_testflight:
-        description: "Wait for ASC processing + TestFlight availability (slower; off by default)"
-        type: boolean
-        default: false
   push:
     tags: ["ios-v*"]
 
@@ -62,6 +56,30 @@ jobs:
     outputs:
       runner: ${{ steps.select.outputs.runner }}
     steps:
+      # Fail fast, before any secret is materialised: only an ANNOTATED tag
+      # whose signature GitHub verified may drive a release.
+      # `required_signatures` does NOT stop lightweight tags (a lightweight ref
+      # pointing at an already-signed commit passes), so assert it explicitly.
+      - name: Require annotated, signed tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::releases must run from a tag, got ${GITHUB_REF_TYPE}"; exit 1
+          fi
+          ref=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}")
+          type=$(jq -r .object.type <<<"$ref")
+          sha=$(jq -r .object.sha <<<"$ref")
+          if [ "$type" != "tag" ]; then
+            echo "::error::lightweight tag ${GITHUB_REF_NAME} rejected — push an annotated, signed tag"; exit 1
+          fi
+          verified=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${sha}" --jq .verification.verified)
+          if [ "$verified" != "true" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} signature is not verified"; exit 1
+          fi
+          echo "OK: ${GITHUB_REF_NAME} is annotated, signed and verified"
+
       - name: Check self-hosted Mac availability
         id: select
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -116,6 +134,30 @@ jobs:
       S3_CACHE_ENABLED: ${{ secrets.S3_CACHE_KEY_ID != '' && 'true' || 'false' }}
 
     steps:
+      # Fail fast, before any secret is materialised: only an ANNOTATED tag
+      # whose signature GitHub verified may drive a release.
+      # `required_signatures` does NOT stop lightweight tags (a lightweight ref
+      # pointing at an already-signed commit passes), so assert it explicitly.
+      - name: Require annotated, signed tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::releases must run from a tag, got ${GITHUB_REF_TYPE}"; exit 1
+          fi
+          ref=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}")
+          type=$(jq -r .object.type <<<"$ref")
+          sha=$(jq -r .object.sha <<<"$ref")
+          if [ "$type" != "tag" ]; then
+            echo "::error::lightweight tag ${GITHUB_REF_NAME} rejected — push an annotated, signed tag"; exit 1
+          fi
+          verified=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${sha}" --jq .verification.verified)
+          if [ "$verified" != "true" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} signature is not verified"; exit 1
+          fi
+          echo "OK: ${GITHUB_REF_NAME} is annotated, signed and verified"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -653,13 +695,12 @@ jobs:
             --output json
 
       - name: Upload to App Store Connect / TestFlight
-        if: ${{ inputs.skip_upload != true }}
         env:
           APP_ID: ${{ steps.ids.outputs.app_id }}
           # Tag builds upload and return — ASC processing (which gates
           # TestFlight availability) continues server-side. Opt in to the
           # blocking wait only on manual workflow_dispatch runs.
-          WAIT_FLAG: ${{ inputs.wait_for_testflight == true && '--wait' || '' }}
+          WAIT_FLAG: ""
         run: |
           if [ -n "$TESTFLIGHT_GROUP" ]; then
             echo "Publishing to TestFlight group: $TESTFLIGHT_GROUP (wait flag: ${WAIT_FLAG:-none})"
