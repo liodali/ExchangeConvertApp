@@ -96,3 +96,4 @@ The app talks to our own backend by default
 - [`agents.md`](agents.md) — full project map & conventions
 - [`plans/redesign-migration-strategy.md`](plans/redesign-migration-strategy.md) — the Sovereign Ledger redesign (phases, guardrails)
 - [`docs/play-release.md`](docs/play-release.md) · [`docs/play-listing.md`](docs/play-listing.md) — store pipeline & copy
+- [`.github/rulesets/`](.github/rulesets/README.md) — branch & tag rulesets as code: signed commits everywhere, admin-only direct pushes to `main`; apply with `script/rulesets.py`
