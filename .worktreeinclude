@@ -1,0 +1,96 @@
+# .worktreeinclude — git-ignored local files that must exist in every new worktree,
+# so nothing that lives only in the main checkout is missing when we branch off main.
+#
+# HOW IT WORKS
+# Worktrees only receive tracked files. The entries below are the local-only files
+# (secrets, local config, planning docs, design sources) that tools copy from the
+# canonical checkout into a new worktree. This file holds path names only — no secrets.
+#
+# SYNTAX (kept valid for every reader: Orca, Conductor, worktrunk `wt step copy-ignored`,
+# git-worktreeinclude, …)
+#   - one LITERAL path per line; directories are copied recursively
+#   - `#` comments on their own line ONLY — no trailing comments, no `*`/`?` globs,
+#     no `!` negations, no leading `/` (Orca supports literal paths only)
+#   - only paths git actually ignores are copied; tracked files arrive with the checkout
+#
+# NOTE: OpenCode's worktree_create does not read this file. After creating a worktree
+# there, copy the entries below manually and apply the "Submodule" step at the bottom.
+
+# ── Build secrets & local config (required to build / sign / run) ────────────────
+local.properties
+key.properties
+iosApp/ExchangeConvertApp/Secrets.swift
+
+# ── Local-only planning docs (referenced by agents.md) ───────────────────────────
+plans
+
+# ── Play "What's new" notes (never committed; becomes the app-v* tag message) ─────
+whatsnew.xml
+whatsnew
+
+# ── Design sources & review exports (`design/` itself is not git-ignored, only its
+#    contents — so each file is listed. ADD NEW DESIGN FILES HERE.) ────────────────
+design/FULL-VARIANT-REVIEW.md
+design/build-full-variant-pages.js
+design/build-home-explorations.js
+design/embedded-image.png
+design/future-crypto-rates.png
+design/home-direction-a.png
+design/home-direction-b.png
+design/home-direction-c.png
+design/images
+design/ios-liquid-glass-fallbacks.png
+design/ios-liquid-glass-themes.png
+design/ios-theme-matrix-review.png
+design/three-alerts-cases.png
+design/ui-design-metals.pen
+design/ui-design.pen
+design/ui-design.fig
+design/ui-design.full-review-work.fig
+design/ui-design.before-chart-fix.fig
+design/ui-design.before-full-variant-pages.fig
+design/ui-design.before-home-explorations.fig
+design/ui-design.before-repair.fig
+design/ui-design.repaired.fig
+design/ui-design.phone-preview.png
+design/ui-design.web-preview.png
+design/variant-a-alerts-review.png
+design/variant-a-complete-overview.png
+design/variant-b-complete-overview.png
+design/variant-c-complete-overview.png
+
+# ── QA artifacts (screenshots, v0.1.0 bundle + mapping) ───────────────────────────
+qa
+
+# ── Android Studio settings Studio does NOT regenerate (Xcode run config etc.) ─────
+.idea/runConfigurations
+.idea/runConfigurations.xml
+.idea/xcode.xml
+.idea/swift-toolchain.xml
+
+# ── Local agent tooling config ─────────────────────────────────────────────────────
+.kilo
+.kilocode
+
+# ── Deliberately NOT copied (regenerable caches / per-window state) ───────────────
+# build/, */build/, .gradle/, .kotlin/, __pycache__/            → build caches
+# .DS_Store                                                       → Finder metadata
+# everything else under .idea/ (caches, workspace.xml, *.iml,
+#   modules.xml, device/selector/app-insights state, …)          → Studio regenerates
+# iosApp/**/xcuserdata/, iosApp/SharedKMP/.swiftpm/              → Xcode per-user state
+#
+# Verified: `git status --ignored` reports nothing else. Every ignored path outside
+# .idea/ is either listed above or is one of these caches.
+#
+# ── Tracked files with uncommitted edits are NOT covered by this file ─────────────
+# They stay in the main checkout only. Commit them first if a worktree needs them.
+
+# ── Submodule exchange-api (cannot be listed above) ───────────────────────────────
+# `exchange-api/` is a git submodule: a fresh worktree gets an EMPTY directory, and it
+# must stay empty until `git submodule update --init exchange-api` has run (git clone
+# refuses a non-empty destination). So, AFTER the worktree exists:
+#   1. git submodule update --init exchange-api
+#   2. copy these git-ignored, local-only files from the main checkout's exchange-api/:
+#        .env   staging.env   key.properties   .openship/project.json
+#        db/.env   db/.env.pgadmin   db/.env_dev
+#        deploy/.env   deploy/tls/out/   deploy/ansible/   (never deploy/ansible/.venv/)
