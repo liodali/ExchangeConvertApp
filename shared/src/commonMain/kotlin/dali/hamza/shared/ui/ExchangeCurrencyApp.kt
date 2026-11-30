@@ -101,34 +101,6 @@ import dali.hamza.shared.ui.viewmodel.HistoryViewModel
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
 import org.koin.mp.KoinPlatform
 
-/**
- * Route names of the Sovereign Ledger app (Navigation-Compose MP).
- *
- * Compact top-level (bottom bar visible): [HOME], [HISTORY], [ACCOUNT].
- * [SUPPORT] is a pushed route on compact layouts and a rail destination on
- * wider layouts. Other detail routes are pushed.
- */
-object Routes {
-    const val HOME = "home"
-    const val HISTORY = "history"
-    const val ACCOUNT = "account"
-    const val CONVERTER = "converter"
-    const val FULL_CONVERTER = "full-converter"
-    const val RATE_ALERTS = "rate-alerts"
-    const val METALS = "metals"
-    const val WIDGETS = "widgets"
-    const val FAQ = "faq"
-    const val SUPPORT = "support"
-    const val CONTACT = "contact"
-    const val FEEDBACK = "feedback"
-    const val CHAT = "chat"
-    const val TERMS = "terms"
-    const val PRIVACY = "privacy"
-    const val ABOUT = "about"
-
-    val topLevel = setOf(HOME, HISTORY, ACCOUNT)
-}
-
 /** Maps any route onto the rail's five destinations (tablet shell). */private fun railForRoute(route: String?): LedgerRailDestination = when (route) {
     Routes.CONVERTER, Routes.FULL_CONVERTER -> LedgerRailDestination.RATES
     Routes.HISTORY -> LedgerRailDestination.HISTORY
