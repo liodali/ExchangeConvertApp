@@ -8,6 +8,7 @@
     <string name="nav_home">Início</string>
     <string name="nav_overview">Visão geral</string>
     <string name="nav_rates">Cotações</string>
+    <string name="nav_convert">Converter</string>
     <string name="nav_history">Histórico</string>
     <string name="nav_account">Conta</string>
     <string name="nav_support">Suporte</string>

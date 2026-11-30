@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,18 +78,28 @@ private val IndicatorRadius = CapsuleRadius - CapsuleInset
 private val FloatGap = 10.dp
 
 /**
+ * Optional bottom clearance supplied by a native chrome host (iOS Liquid
+ * Glass spike: the SwiftUI bar measures itself and reports its height).
+ * `null` — the default, i.e. the production shell — keeps the Compose capsule
+ * formula in [ledgerNavClearance] unchanged.
+ */
+val LocalNativeNavClearance = staticCompositionLocalOf<Dp?> { null }
+
+/**
  * Total vertical clearance iOS top-level hosts reserve so their last item
  * scrolls clear of the floating capsule. Android uses the Scaffold
  * bottomBar slot — the framework pads content, so hosts need none.
  */
 @Composable
-fun ledgerNavClearance(): Dp =
-    if (isIos()) {
+fun ledgerNavClearance(): Dp {
+    LocalNativeNavClearance.current?.let { return it }
+    return if (isIos()) {
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
             CapsuleHeight + FloatGap + 24.dp
     } else {
         0.dp
     }
+}
 
 /**
  * Ledger bottom navigation — platform split:

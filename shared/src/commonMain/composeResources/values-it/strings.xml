@@ -7,6 +7,7 @@
     <string name="nav_home">Home</string>
     <string name="nav_overview">Panoramica</string>
     <string name="nav_rates">Tassi</string>
+    <string name="nav_convert">Converti</string>
     <string name="nav_history">Cronologia</string>
     <string name="nav_account">Account</string>
     <string name="nav_support">Assistenza</string>
