@@ -2,13 +2,15 @@
 
 **Status:** verified prototype. In an isolated DEBUG sandbox, the single
 Compose content controller runs under a real native SwiftUI Liquid Glass bar;
-the same acceptance suite passes on the iOS 26.5 simulator and on a physical
-iPhone 12 mini running iOS 27.2.1. The production shell and its Compose bottom
+the same acceptance suite passes on the iOS 26.5 simulator, on an iOS 18.5
+simulator (the pre-26 material fallback) and on a physical iPhone 12 mini
+running iOS 27.2.1. The production shell and its Compose bottom
 bar are unchanged.
 
 | Environment | Result |
 | --- | --- |
 | Simulator — iPhone 17 Pro, iOS 26.5 (Xcode 26.5) | **14 / 14 acceptance tests pass** |
+| Simulator — iPhone 16 Pro, iOS 18.5 (pre-26 fallback) | **14 / 14 acceptance tests pass** |
 | Physical device — iPhone 12 mini, iOS 27.2.1 | **14 / 14 acceptance tests pass** |
 
 ## Decision
@@ -105,7 +107,7 @@ column are in `design/glass-poc/` (simulator) and `design/glass-poc/device/`
 | VoiceOver | **Pass (structure).** Each item is a button labelled with its destination carrying the `selected` trait when active; the iOS accessibility audit reports no issue for `nav.*`. Spoken output itself was not automated | `testAccessibilityAuditForNativeChrome` |
 | Reduce Motion | **Pass (mixed).** With the real system setting the readout shows `sysRM=1` and the bar renders; the appear/switch/hide path is asserted with the simulated flag. No morph or spring runs under it | `26-reduce-motion` |
 | Reduce Transparency | **Pass (simulated).** `auto` switches to the opaque palette backing | `23-reduce-transparency-opaque` |
-| Older iOS fallback | **Rendered on 26.5 only.** The material capsule is exercised via a forced style; no iOS 15–25 runtime was available locally | `20`, `21` |
+| Older iOS fallback | **Pass on iOS 18.5.** On a real pre-26 runtime `auto` renders the material capsule with the same 354 × 62 geometry and the whole suite holds; runtimes below 18.5 were not run | `ios185/` |
 | Bridge cleans up observers; controller not recreated | **Pass.** State churn and a background→foreground cycle leave `ctrl=1;obs=1;listening=1;attached=1`, and every other test asserts the host was never remounted (`gen=0;ctrlTotal=1`). An in-process host remount then proves cleanup: the retired bridge has no listener, no handler and is disposed (`prevClean=1`); the new host is a fresh bridge with one controller (`ctrl=1;ctrlTotal=2`); a second remount does not accumulate (`prev=2;prevClean=1`), and foregrounding never remounts | `testBridgeLifecycleAndSingleController`, `18-remounted-host` |
 | Rotation | **Pass (policy).** In landscape a phone is wider than the rail breakpoint: the shared policy reports `RAIL_LAYOUT`, the bar leaves, and portrait restores it at the same frame. The sandbox does not itself draw the tablet rail — the production shell's `LedgerNavRail` does | `17-landscape-rail`, `testRotation…` |
 
@@ -194,11 +196,14 @@ Unit level, both green: `:shared:testDebugUnitTest` **116 tests** (108 existing
   before/after comparison belongs to Phase 7.
 - **On the device, lock and onboarding were simulated too.** The real Face ID
   flow and the real Reduce Transparency setting were not exercised there.
-- **Older iOS was not run.** Only the iOS 26.5 simulator runtime is installed.
-  The material fallback is proven to compile and render (forced style), not to
-  behave on iOS 15–25.
+- **Older iOS is validated down to 18.5 only.** The full suite passes on an
+  iOS 18.5 simulator with `auto` rendering the material capsule. iOS 15–18.4
+  were not run; the fallback code path is the same.
 - **Reduce Transparency was toggled by a launch-time simulation**, since the
-  preference could not be switched on the simulator headlessly. Reduce Motion
+  preference cannot be switched on a simulator headlessly: a `defaults write`
+  of `com.apple.Accessibility ReduceTransparencyEnabled` — even across a
+  simulator restart — never reaches `accessibilityReduceTransparency`, and
+  `simctl ui` exposes only appearance and Increase Contrast. Reduce Motion
   was verified with the real setting.
 - **Lock and onboarding were simulated with sandbox switches** through the
   real policy (and the real onboarding screen), not the real Face ID flow.
@@ -260,6 +265,35 @@ Phase 3; nothing else about the material differed.
 
 The installed build is the development sandbox of the same bundle ID; a
 TestFlight or App Store install replaces it again.
+
+## Pre-iOS-26 runtime (fallback validation)
+
+**Verified: 14 / 14 on an iPhone 16 Pro simulator, iOS 18.5 (22F77).** The
+runtime downloads from Xcode 26.5's catalog (`xcodebuild -downloadPlatform iOS
+-buildVersion 18.5`). The iPhone 16 Pro shares the 402 × 874 pt screen of the
+iPhone 17 Pro, so the OS is the only variable. On it, `auto` resolves to the
+material capsule — the suite asserts the design's per-OS policy
+(`expectedAutoMaterial`) instead of a hard-coded renderer — and every check
+passes with the same geometry: the fallback bar is the same 354 × 62 capsule
+(shared metrics), so safe-area, large-text growth, measured height and
+rotation restore all hold. Captures: `design/glass-poc/ios185/`.
+
+Not established by it: runtimes below 18.5 (the deployment floor is iOS 15;
+the fallback code path is identical) and the real Reduce Transparency setting,
+which no simulator accepts headlessly (see Limits).
+
+To repeat it:
+
+```bash
+xcodebuild -downloadPlatform iOS -buildVersion 18.5
+UDID=$(xcrun simctl create "iPhone 16 Pro iOS185" \
+  com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro \
+  com.apple.CoreSimulator.SimRuntime.iOS-18-5)
+cd iosApp
+TEST_RUNNER_GLASS_SHOT_DIR=/tmp/glass-185 xcodebuild test \
+  -project ExchangeConvertApp.xcodeproj -scheme ExchangeConvertApp \
+  -destination "id=$UDID" ARCHS=arm64 -only-testing:ExchangeConvertAppUITests
+```
 
 ## How to run
 

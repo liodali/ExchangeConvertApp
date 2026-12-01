@@ -10,9 +10,10 @@ live compact UI remains Home / History / Account, and the current Android/iOS
 bar renderers are unchanged.
 
 The spike's results, the bridge contract and the hosting decision are in
-[`ios-liquid-glass-poc.md`](ios-liquid-glass-poc.md). It passes 14 / 14 on the iOS 26.5 simulator and on an
-iPhone 12 mini with iOS 27.2.1. Still open from it: any pre-iOS-26 runtime,
-the real Face ID / Reduce Transparency settings and performance measurement.
+[`ios-liquid-glass-poc.md`](ios-liquid-glass-poc.md). It passes 14 / 14 on the iOS 26.5 simulator, on an iOS 18.5 simulator (the
+pre-26 material fallback) and on an iPhone 12 mini with iOS 27.2.1. Still
+open from it: runtimes below 18.5, the real Face ID / Reduce Transparency
+settings and performance measurement.
 Screen styling, favourites migration and alert policy changes remain separate
 work.
 
@@ -87,7 +88,7 @@ No dependency/build-setting, preference-storage, repository, conversion, notific
 ## Remaining integration gates
 
 - Baseline screenshots and full-size Android Option C design companions remain pending; the broader Phase 0 checklist is not claimed complete.
-- Prove native glass over the single Compose host: **done on the iOS 26.5 simulator** (see [`ios-liquid-glass-poc.md`](ios-liquid-glass-poc.md)) — safe-area ownership, touch routing, theme changes, keyboard, modal, lock/onboarding suppression and accessibility fallbacks. Done on the simulator and on an iPhone 12 mini (iOS 27.2.1). Still open: a pre-iOS-26 runtime for the material fallback, the real Face ID / Reduce Transparency settings, and performance measurement.
+- Prove native glass over the single Compose host: **done on the iOS 26.5 simulator** (see [`ios-liquid-glass-poc.md`](ios-liquid-glass-poc.md)) — safe-area ownership, touch routing, theme changes, keyboard, modal, lock/onboarding suppression and accessibility fallbacks. Done on the simulator, on an iPhone 12 mini (iOS 27.2.1) and on an iOS 18.5 simulator (the pre-26 material fallback). Still open: runtimes below 18.5, the real Face ID / Reduce Transparency settings, and performance measurement.
 - Add the real Rates route and switch both compact renderers to four destinations together. Deliberately update the legacy-shell compatibility guard at that cutover.
 - Integrate parent ownership with the real graph and test actual back-stack restoration, duplicate-root prevention and cold/warm platform deep links. Pure policy tests do not prove these integration behaviours.
 - Adapt the tablet rail and centralise measured bottom clearance without double-padding content.

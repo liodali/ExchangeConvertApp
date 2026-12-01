@@ -84,6 +84,15 @@ final class GlassSandboxUITests: XCTestCase {
         }.first
     }
 
+    /// Auto follows the design rule on whichever OS hosts the run: iOS 26+ →
+    /// native Liquid Glass, iOS 15–25 → the material capsule. The runner
+    /// shares the app's OS, so the suite asserts the policy rather than one
+    /// hard-coded renderer.
+    private var expectedAutoMaterial: String {
+        if #available(iOS 26.0, *) { return "liquidGlass" }
+        return "material"
+    }
+
     private func waitFor(
         _ key: String, equals expected: String, timeout: TimeInterval = 10,
         file: StaticString = #filePath, line: UInt = #line
@@ -316,7 +325,7 @@ final class GlassSandboxUITests: XCTestCase {
     // MARK: glass over Compose content + touch routing
 
     func testGlassRendersOverScrollingComposeAndRoutesTouches() {
-        XCTAssertEqual(field("material"), "liquidGlass", "an iOS 26+ system should pick native glass")
+        XCTAssertEqual(field("material"), expectedAutoMaterial, "auto must pick the design's renderer for this OS")
         assertTargets()
         XCTAssertTrue(tab("home").isSelected)
         XCTAssertEqual(field("selected"), "home")
@@ -613,7 +622,7 @@ final class GlassSandboxUITests: XCTestCase {
     /// must still appear, switch and hide/show (transitions snap).
     func testSimulatedReduceMotionKeepsBarFunctional() {
         XCTAssertEqual(field("simRM"), "1")
-        XCTAssertEqual(field("material"), "liquidGlass")
+        XCTAssertEqual(field("material"), expectedAutoMaterial)
         assertTargets()
         select("rates")
         select("converter")
