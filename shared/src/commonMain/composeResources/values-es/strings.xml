@@ -162,7 +162,7 @@
     <string name="acct_add_market">Agregar mercado</string>
     <string name="acct_appearance_section">APARIENCIA</string>
     <string name="acct_appearance_title">Apariencia</string>
-    <string name="acct_appearance_desc">Modo y paleta de colores</string>
+    <string name="acct_appearance_desc">El modo del tema y la paleta de colores son independientes.</string>
     <string name="acct_mode_system">Sistema</string>
     <string name="acct_mode_light">Claro</string>
     <string name="acct_mode_dark">Oscuro</string>
@@ -449,4 +449,9 @@
     <string name="conv_subtitle">Una cantidad clara. Un resultado claro.</string>
     <string name="conv_updates_as_you_type">El resultado se actualiza mientras escribes.</string>
     <string name="conv_disclaimer">Solo indicativo. No se realizan transferencias ni operaciones.</string>
+    <string name="acct_mode_label">MODO DE APARIENCIA</string>
+    <string name="acct_device_section">DISPOSITIVO</string>
+    <string name="acct_privacy_section">PRIVACIDAD Y SEGURIDAD</string>
+    <string name="acct_alerts_desc">Reglas guardadas y entrega</string>
+    <string name="acct_history_desc">Cálculos guardados y gráficos de pares</string>
 </resources>

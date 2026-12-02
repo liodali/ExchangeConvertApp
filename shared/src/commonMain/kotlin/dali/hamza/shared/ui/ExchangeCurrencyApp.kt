@@ -422,6 +422,11 @@ fun ExchangeCurrencyApp(
                         },
                         onOpenRateAlerts = { navController.navigate(Routes.RATE_ALERTS) },
                         onOpenWidgets = { navController.navigate(Routes.WIDGETS) },
+                        // History is reachable from Account too (the app pair)
+                        onOpenHistory = {
+                            historyPairOverride = null
+                            navController.navigate(Routes.HISTORY)
+                        },
                     )
                     }
                 }

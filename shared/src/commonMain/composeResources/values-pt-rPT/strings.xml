@@ -187,4 +187,5 @@
     <string name="home_watchlist">A sua lista de acompanhamento</string>
     <string name="conv_updates_as_you_type">O resultado é atualizado enquanto digita.</string>
     <string name="conv_disclaimer">Apenas indicativo. Não é realizada qualquer transferência ou negociação.</string>
+    <string name="acct_appearance_desc">O modo do tema e a paleta de cores são independentes.</string>
 </resources>

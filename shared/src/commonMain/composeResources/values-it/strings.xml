@@ -161,7 +161,7 @@
     <string name="acct_add_market">Aggiungi mercato</string>
     <string name="acct_appearance_section">ASPETTO</string>
     <string name="acct_appearance_title">Aspetto</string>
-    <string name="acct_appearance_desc">Modalità e palette colori</string>
+    <string name="acct_appearance_desc">Tema e palette colori sono indipendenti.</string>
     <string name="acct_mode_system">Di sistema</string>
     <string name="acct_mode_light">Chiaro</string>
     <string name="acct_mode_dark">Scuro</string>
@@ -448,4 +448,9 @@
     <string name="conv_subtitle">Un importo chiaro. Un risultato chiaro.</string>
     <string name="conv_updates_as_you_type">Il risultato si aggiorna mentre digiti.</string>
     <string name="conv_disclaimer">Solo indicativo. Nessun trasferimento o trading.</string>
+    <string name="acct_mode_label">MODALITÀ ASPETTO</string>
+    <string name="acct_device_section">DISPOSITIVO</string>
+    <string name="acct_privacy_section">RISERVATEZZA E SICUREZZA</string>
+    <string name="acct_alerts_desc">Regole salvate e consegna</string>
+    <string name="acct_history_desc">Calcoli salvati e grafici delle coppie</string>
 </resources>

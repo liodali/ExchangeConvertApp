@@ -471,6 +471,7 @@ private fun SandboxNavHost(
                     onChartStyleChanged = onChartStyleChanged,
                     onOpenRateAlerts = { push(Routes.RATE_ALERTS) },
                     onOpenWidgets = { push(Routes.WIDGETS) },
+                    onOpenHistory = { push(Routes.HISTORY) },
                 )
             }
         }

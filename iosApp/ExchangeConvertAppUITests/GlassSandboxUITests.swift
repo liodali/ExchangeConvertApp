@@ -268,20 +268,23 @@ final class GlassSandboxUITests: XCTestCase {
         touch(scrollToCompose(label, file: file, line: line), file: file, line: line)
     }
 
-    /// Palette swatches share their name with the page title ("Dinarly"): pick
-    /// the one on the same row as the "Summer" swatch.
+    /// Palette choices are 2×2 preview cards, and "Dinarly" also names the page
+    /// title: pick the labelled preview NEAREST the Summer preview instead of
+    /// assuming one row.
     private func tapPalette(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let summer = scrollToCompose("Summer", file: file, line: line)
-        let row = settledFrame(summer).minY
+        let anchor = settledFrame(summer)
+        func distance(_ element: XCUIElement) -> CGFloat {
+            let frame = element.frame
+            return hypot(frame.midX - anchor.midX, frame.midY - anchor.midY)
+        }
         let candidates = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", name))
             .allElementsBoundByIndex
-        let swatch = candidates.min { lhs, rhs in
-            abs(lhs.frame.minY - row) < abs(rhs.frame.minY - row)
-        }
-        XCTAssertTrue(swatch.map { abs($0.frame.minY - row) < 60 } ?? false,
-                      "no '\(name)' swatch on the palette row", file: file, line: line)
-        touch(swatch!, file: file, line: line)
+        let preview = candidates.min { distance($0) < distance($1) }
+        XCTAssertTrue(preview.map { distance($0) < 320 } ?? false,
+                      "no '\(name)' palette preview near the Summer preview", file: file, line: line)
+        touch(preview!, file: file, line: line)
     }
 
     /// The host was never remounted: exactly one Compose controller for this

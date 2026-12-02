@@ -163,7 +163,7 @@
     <string name="acct_add_market">Add market</string>
     <string name="acct_appearance_section">APPEARANCE</string>
     <string name="acct_appearance_title">Appearance</string>
-    <string name="acct_appearance_desc">Mode and color palette</string>
+    <string name="acct_appearance_desc">Theme mode and colour palette are independent.</string>
     <string name="acct_mode_system">System</string>
     <string name="acct_mode_light">Light</string>
     <string name="acct_mode_dark">Dark</string>
@@ -450,4 +450,9 @@
     <string name="conv_subtitle">A clear amount. A clear result.</string>
     <string name="conv_updates_as_you_type">The result updates as you type.</string>
     <string name="conv_disclaimer">Indicative only. No transfer or trading is performed.</string>
+    <string name="acct_mode_label">APPEARANCE MODE</string>
+    <string name="acct_device_section">DEVICE</string>
+    <string name="acct_privacy_section">PRIVACY &amp; SECURITY</string>
+    <string name="acct_alerts_desc">Saved rules and delivery</string>
+    <string name="acct_history_desc">Saved calculations and pair charts</string>
 </resources>

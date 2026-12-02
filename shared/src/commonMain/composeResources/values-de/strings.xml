@@ -162,7 +162,7 @@
     <string name="acct_add_market">Markt hinzufügen</string>
     <string name="acct_appearance_section">ERSCHEINUNGSBILD</string>
     <string name="acct_appearance_title">Erscheinungsbild</string>
-    <string name="acct_appearance_desc">Modus und Farbpalette</string>
+    <string name="acct_appearance_desc">Farbmodus und Farbpalette sind unabhängig voneinander.</string>
     <string name="acct_mode_system">System</string>
     <string name="acct_mode_light">Hell</string>
     <string name="acct_mode_dark">Dunkel</string>
@@ -449,4 +449,9 @@
     <string name="conv_subtitle">Ein klarer Betrag. Ein klares Ergebnis.</string>
     <string name="conv_updates_as_you_type">Das Ergebnis aktualisiert sich, während du tippst.</string>
     <string name="conv_disclaimer">Nur indikativ. Keine Überweisung, kein Handel.</string>
+    <string name="acct_mode_label">DARSTELLUNGSMODUS</string>
+    <string name="acct_device_section">GERÄT</string>
+    <string name="acct_privacy_section">DATENSCHUTZ &amp; SICHERHEIT</string>
+    <string name="acct_alerts_desc">Gespeicherte Regeln und Zustellung</string>
+    <string name="acct_history_desc">Gespeicherte Berechnungen und Paar-Charts</string>
 </resources>

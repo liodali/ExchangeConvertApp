@@ -162,7 +162,7 @@
     <string name="acct_add_market">إضافة سوق</string>
     <string name="acct_appearance_section">المظهر</string>
     <string name="acct_appearance_title">المظهر</string>
-    <string name="acct_appearance_desc">الوضع ولوحة الألوان</string>
+    <string name="acct_appearance_desc">وضع المظهر ولوحة الألوان خياران مستقلان.</string>
     <string name="acct_mode_system">النظام</string>
     <string name="acct_mode_light">فاتح</string>
     <string name="acct_mode_dark">داكن</string>
@@ -449,4 +449,9 @@
     <string name="conv_subtitle">مبلغ واضح. نتيجة واضحة.</string>
     <string name="conv_updates_as_you_type">تتحدّث النتيجة أثناء الكتابة.</string>
     <string name="conv_disclaimer">للإسترشاد فقط. لا تتم أي عمليات تحويل أو تداول.</string>
+    <string name="acct_mode_label">وضع المظهر</string>
+    <string name="acct_device_section">الجهاز</string>
+    <string name="acct_privacy_section">الخصوصية والأمان</string>
+    <string name="acct_alerts_desc">القواعد المحفوظة والتسليم</string>
+    <string name="acct_history_desc">الحسابات المحفوظة ورسوم الأزواج</string>
 </resources>
