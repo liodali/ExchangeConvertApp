@@ -83,8 +83,13 @@ private struct NativeTabBarContent: View {
 
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @ScaledMetric(relativeTo: .caption2) private var scaledLensHeight: CGFloat = GlassMetrics.lensHeight
     @ScaledMetric(relativeTo: .caption2) private var scaledLensWidth: CGFloat = GlassMetrics.lensWidth
+    /// The bar's own width, read by the slide gesture's band math.
+    @State private var barWidth: CGFloat = 0
+    /// Item band the current slide already requested; each band requests once.
+    @State private var slideIndex: Int = -1
 
     private var visible: Bool { model.snapshot?.isVisible == true }
     private var reduceTransparency: Bool { systemReduceTransparency || model.reduceTransparency }
@@ -166,6 +171,12 @@ private struct NativeTabBarContent: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nav.bar")
         .accessibilityLabel("Primary navigation")
+        // Horizontal slide across the capsule: crossing into an item's band
+        // requests that destination — the same bridge path a tap takes, so
+        // the lens still follows only the CONFIRMED snapshot. A quick flick
+        // over one boundary is the degenerate case. Taps are unaffected: the
+        // gesture needs 12 pt of travel and buttons win for taps.
+        .gesture(slideGesture(tabs: tabs))
         .background(measurement)
     }
 
@@ -216,9 +227,53 @@ private struct NativeTabBarContent: View {
     private var measurement: some View {
         GeometryReader { geometry in
             Color.clear
-                .onAppear { model.reportBarHeight(geometry.size.height) }
+                .onAppear {
+                    model.reportBarHeight(geometry.size.height)
+                    barWidth = geometry.size.width
+                }
                 .onChange(of: geometry.size.height) { model.reportBarHeight($0) }
+                .onChange(of: geometry.size.width) { barWidth = $0 }
         }
+    }
+
+    /// One slide = at most one request per item band, equal bands across the
+    /// capsule (the ≤ ~7 pt disagreement with the true lens edges at the
+    /// boundaries is far under a fingertip). Requests go through the bridge
+    /// exactly like taps; nothing here is optimistic.
+    ///
+    /// The claim rule matters on real hardware: once a touch travels 12 pt,
+    /// this gesture takes it and the button's tap cancels. So a touch that
+    /// never left its starting band and barely moved is delivered here as the
+    /// tap it meant to be — adding the slide must make taps strictly more
+    /// reliable, never less (device run finding: a jittery tap was swallowed).
+    private func slideGesture(tabs: [GlassTab]) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { drag in
+                // vertical intent (scroll) is not ours
+                guard barWidth > 0, abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                var x = drag.location.x
+                if layoutDirection == .rightToLeft { x = barWidth - x }
+                x = min(max(x, 0), barWidth - 0.01)
+                let index = Int(x / (barWidth / CGFloat(max(1, tabs.count))))
+                guard (0..<tabs.count).contains(index), index != slideIndex else { return }
+                slideIndex = index
+                UISelectionFeedbackGenerator().selectionChanged()
+                model.select(tabs[index].route)
+            }
+            .onEnded { drag in
+                defer { slideIndex = -1 }
+                guard slideIndex == -1, barWidth > 0 else { return }
+                // claimed but never crossed a band: a sloppy TAP, not a slide
+                let travel = hypot(drag.translation.width, drag.translation.height)
+                guard travel < 24 else { return }
+                var x = drag.startLocation.x
+                if layoutDirection == .rightToLeft { x = barWidth - x }
+                x = min(max(x, 0), barWidth - 0.01)
+                let index = Int(x / (barWidth / CGFloat(max(1, tabs.count))))
+                if (0..<tabs.count).contains(index) {
+                    model.select(tabs[index].route)
+                }
+            }
     }
 
     // MARK: helpers

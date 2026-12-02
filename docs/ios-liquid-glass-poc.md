@@ -24,6 +24,11 @@ second navigation stack, no per-tab controllers, no UIKit material host.
 - The shared `NavController` stays the only navigation authority. A native tap
   is a *request* through a small bridge; the confirmed route is published back
   and the bar follows it. Selection is never optimistic.
+- Sliding horizontally across the capsule switches destinations: each item
+  band the finger crosses requests through that same bridge path, with a
+  haptic tick per crossing and RTL-mirrored band math. A quick flick across
+  one boundary is the degenerate case, and a claimed-but-unproductive touch
+  is delivered as the tap it meant to be (finding 14).
 - The capsule is the **only** glass layer. The selected lens is a translucent
   palette tint with a hairline drawn beneath the items — see finding 2.
 - iOS 26+ renders `glassEffect`; iOS 15–25 render a `regularMaterial` capsule;
@@ -45,7 +50,7 @@ passed the spike.
 | Sandbox root | `shared/src/iosMain/.../ui/sandbox/GlassSandboxApp.kt` | Dev-only four-root host over the real screens |
 | Sandbox entry | `shared/src/iosMain/.../MainViewController.kt` (`GlassSandboxViewController`) | The single Compose controller for the sandbox |
 | Bar model | `iosApp/ExchangeConvertApp/NativeChrome/GlassChromeModel.swift` | Bridge owner, observer lifecycle, style policy |
-| Bar | `iosApp/ExchangeConvertApp/NativeChrome/NativeTabBar.swift` | Renderer choice, item view, fallbacks, measurement |
+| Bar | `iosApp/ExchangeConvertApp/NativeChrome/NativeTabBar.swift` | Renderer choice, item view, fallbacks, measurement, horizontal slide-to-switch |
 | Glass | `iosApp/ExchangeConvertApp/NativeChrome/LiquidGlassTabBar.swift` | iOS 26 `glassEffect` capsule (compiler-gated) |
 | Sandbox host | `iosApp/ExchangeConvertApp/NativeChrome/GlassSandbox.swift` | Launch flag, representable, root, diagnostics — whole file `#if DEBUG` |
 | Switch | `iosApp/ExchangeConvertApp/ContentView.swift` | DEBUG-only fork; production branch unchanged |
@@ -94,7 +99,7 @@ column are in `design/glass-poc/` (simulator) and `design/glass-poc/device/`
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Glass renders over scrolling Compose content | **Pass.** Content is blurred inside the capsule and refracted at its curved edge; labels stay legible | `04-rates-scrolled-under-glass` |
-| Touches reach the bar item or the content | **Pass.** A sandbox Compose strip behind the bar counts touches: tab taps and taps on the capsule's padding/caps leave it at 0; taps 6 pt beside and 6 pt above the capsule increment it | `16-touch-routing`, `testTouchesOnCapsule…` |
+| Touches reach the bar item or the content | **Pass.** A sandbox Compose strip behind the bar counts touches: tab taps and taps on the capsule's padding/caps leave it at 0; taps 6 pt beside and 6 pt above the capsule increment it. A horizontal slide across the capsule requests every band it crosses, ends on the confirmed route, and leaves the probe untouched — on glass and fallback renderers, in LTR and RTL | `16-touch-routing`, `19-slide-to-switch`, `testTouchesOnCapsule…` |
 | Safe-area spacing, no clipping or double padding | **Pass.** Bar frame `{{24, 768}, {354, 62}}` on a 402×874 pt screen: bottom edge at 874 − 34 − 10. Pushed routes release the clearance | `testGlassRenders…`, `09-pushed-hidden` |
 | Theme changes update Compose and native chrome | **Pass.** Account → Appearance drives both: Light · Summer renders a light capsule while the system is in dark mode; Orchid · Dark renders violet glass | `10`, `11`, `12` |
 | Bar gone during keyboard entry | **Pass.** Focusing the real amount field reports `KEYBOARD`; the bar leaves the hierarchy | `05-keyboard-hidden` |
@@ -188,6 +193,14 @@ Unit level, both green: `:shared:testDebugUnitTest` **116 tests** (108 existing
    `coordinate(withNormalizedOffset:).tap()`. The sandbox host file is
    `#if DEBUG`, so Release binaries carry only the bar component and the
    compiler-gated glass code.
+14. **A gesture beside buttons must decide what happens to claimed touches.**
+   The first device run after adding `DragGesture(minimumDistance: 12)` to the
+   bar failed once: a synthesized tap carried ≥ 12 pt of jitter (normal on
+   hardware), the drag claimed it, the button's tap cancelled, and the route
+   never changed — simulator taps are too clean to reproduce this. The
+   gesture now delivers a claimed touch that never left its starting band
+   and traveled < 24 pt as the tap it meant to be, so the slide makes bar
+   taps strictly more reliable, never less. All three targets green since.
 
 ## Limits of this verification
 

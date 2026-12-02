@@ -421,6 +421,27 @@ final class GlassSandboxUITests: XCTestCase {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.8))
         XCTAssertEqual(underGlassTaps(), 2, "a tap above the capsule did not reach content")
         shoot("16-touch-routing")
+
+        // horizontal slide across the capsule: crossing an item's band
+        // requests that destination through the same bridge path as a tap —
+        // the readout must confirm the route, and nothing may leak to content
+        let slideStart = tab("account").frame
+        let slideEnd = tab("home").frame
+        let screen = app.frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: slideStart.midX - screen.minX, dy: slideStart.midY - screen.minY))
+            .press(
+                forDuration: 0.15,
+                thenDragTo: app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: slideEnd.midX - screen.minX, dy: slideEnd.midY - screen.minY)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
+        waitFor("selected", equals: "home")
+        XCTAssertTrue(tab("home").isSelected, "the slide's last crossing must select the destination")
+        XCTAssertEqual(underGlassTaps(), 2, "the slide leaked into content")
+        assertHostUntouched()
+        shoot("19-slide-to-switch")
     }
 
     private func normalized(_ point: CGPoint) -> CGVector {
@@ -557,6 +578,21 @@ final class GlassSandboxUITests: XCTestCase {
         shoot("15-rtl-arabic")
         tab("account").tap()
         waitFor("selected", equals: "account")
+        // slide back across the mirrored bar (home sits at the trailing edge
+        // in RTL): the band math must mirror, or this selects the wrong item
+        let slideStart = tab("account").frame
+        let slideEnd = tab("home").frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: slideStart.midX - app.frame.minX, dy: slideStart.midY - app.frame.minY))
+            .press(
+                forDuration: 0.15,
+                thenDragTo: app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: slideEnd.midX - app.frame.minX, dy: slideEnd.midY - app.frame.minY)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
+        waitFor("selected", equals: "home")
+        XCTAssertTrue(tab("home").isSelected, "RTL band math must mirror")
     }
 
     /// A phone in landscape is wider than the rail breakpoint: the shared
