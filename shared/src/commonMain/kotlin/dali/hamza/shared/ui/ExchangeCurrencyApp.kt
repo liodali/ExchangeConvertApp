@@ -372,6 +372,11 @@ fun ExchangeCurrencyApp(
                             historyPairOverride = null
                             navController.navigate(Routes.HISTORY)
                         },
+                        // a watchlist row opens that market's price history
+                        onOpenPair = { base, quote ->
+                            historyPairOverride = base to quote
+                            navController.navigate(Routes.HISTORY)
+                        },
                         onOpenRateAlerts = { navController.navigate(Routes.RATE_ALERTS) },
                         onOpenMetal = { metal ->
                             // process-local handoff — nav SavedState.getString

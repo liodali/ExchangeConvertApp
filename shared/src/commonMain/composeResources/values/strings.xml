@@ -441,4 +441,10 @@
     <string name="rates_no_favourites_body">Starred markets appear in this filter. Manage them from Account.</string>
     <string name="rates_show_all">Show all rates</string>
     <string name="rates_favourite_desc">%1$s is a favourite</string>
+    <string name="home_headline">Markets, without the noise.</string>
+    <string name="home_subtitle">A focused view of the assets that matter to you.</string>
+    <string name="home_watchlist">Your watchlist</string>
+    <string name="home_change_7d">7-day change</string>
+    <string name="home_cta_convert_title">Have an amount in mind?</string>
+    <string name="home_cta_convert_subtitle">Open the focused currency converter</string>
 </resources>

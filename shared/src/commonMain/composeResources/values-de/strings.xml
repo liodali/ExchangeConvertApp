@@ -440,4 +440,10 @@
     <string name="rates_no_favourites_body">Markierte Märkte erscheinen in diesem Filter. Verwalte sie unter Konto.</string>
     <string name="rates_show_all">Alle Kurse anzeigen</string>
     <string name="rates_favourite_desc">%1$s ist ein Favorit</string>
+    <string name="home_headline">Märkte ohne Rauschen.</string>
+    <string name="home_subtitle">Ein fokussierter Blick auf die Werte, die dir wichtig sind.</string>
+    <string name="home_watchlist">Deine Watchlist</string>
+    <string name="home_change_7d">7-Tage-Änderung</string>
+    <string name="home_cta_convert_title">Hast du einen Betrag im Kopf?</string>
+    <string name="home_cta_convert_subtitle">Den fokussierten Währungsrechner öffnen</string>
 </resources>

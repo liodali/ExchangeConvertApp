@@ -439,4 +439,10 @@
     <string name="rates_no_favourites_body">I mercati contrassegnati appaiono in questo filtro. Gestiscili da Account.</string>
     <string name="rates_show_all">Mostra tutti i tassi</string>
     <string name="rates_favourite_desc">%1$s è un preferito</string>
+    <string name="home_headline">Mercati, senza rumore.</string>
+    <string name="home_subtitle">Uno sguardo concentrato sulle attività che ti interessano.</string>
+    <string name="home_watchlist">La tua watchlist</string>
+    <string name="home_change_7d">Variazione a 7 giorni</string>
+    <string name="home_cta_convert_title">Hai un importo in mente?</string>
+    <string name="home_cta_convert_subtitle">Apri il convertitore dedicato</string>
 </resources>

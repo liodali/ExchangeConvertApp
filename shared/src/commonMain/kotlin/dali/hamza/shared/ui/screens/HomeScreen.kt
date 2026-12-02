@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dali.hamza.shared.data.CurrenciesCatalog
@@ -86,7 +88,6 @@ import dali.hamza.shared.ui.components.LedgerWindowMode
 import dali.hamza.shared.ui.components.LedgerChart
 import dali.hamza.shared.ui.components.LedgerChartStyle
 import dali.hamza.shared.ui.components.isExpanded
-import dali.hamza.shared.ui.components.CurrencyPickerSheet
 import dali.hamza.shared.ui.components.EmptyState
 import dali.hamza.shared.ui.components.LedgerButton
 import dali.hamza.shared.ui.components.LedgerButtonVariant
@@ -101,6 +102,7 @@ import dali.hamza.shared.ui.components.MarketCardSkeleton
 import dali.hamza.shared.ui.components.ShimmerHost
 import dali.hamza.shared.ui.components.ledgerNavClearance
 import dali.hamza.shared.ui.theme.LedgerColors
+import dali.hamza.shared.ui.theme.LedgerNumeric
 import dali.hamza.shared.ui.viewmodel.HomeViewModel
 import dali.hamza.shared.ui.viewmodel.GoldViewModel
 import dali.hamza.shared.domain.repository.IRepository
@@ -125,7 +127,13 @@ import echangecurrencyapp.shared.generated.resources.common_from
 import echangecurrencyapp.shared.generated.resources.common_to
 import echangecurrencyapp.shared.generated.resources.home_day_high
 import echangecurrencyapp.shared.generated.resources.home_day_low
+import echangecurrencyapp.shared.generated.resources.home_change_7d
 import echangecurrencyapp.shared.generated.resources.home_change
+import echangecurrencyapp.shared.generated.resources.home_cta_convert_subtitle
+import echangecurrencyapp.shared.generated.resources.home_cta_convert_title
+import echangecurrencyapp.shared.generated.resources.home_headline
+import echangecurrencyapp.shared.generated.resources.home_subtitle
+import echangecurrencyapp.shared.generated.resources.home_watchlist
 import echangecurrencyapp.shared.generated.resources.home_execute_exchange
 import echangecurrencyapp.shared.generated.resources.home_fee
 import echangecurrencyapp.shared.generated.resources.home_fee_value
@@ -174,6 +182,8 @@ fun HomeScreen(
     homeViewModel: HomeViewModel,
     onOpenConverter: () -> Unit,
     onOpenHistory: () -> Unit,
+    /** Open one tracked market's price history (defaults to the app pair). */
+    onOpenPair: (base: String, quote: String) -> Unit = { _, _ -> onOpenHistory() },
     marketPreferences: List<String> = emptyList(),
     onOpenRateAlerts: () -> Unit = {},
     chartStyle: LedgerChartStyle = LedgerChartStyle.LINE,
@@ -184,7 +194,6 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val homeState by homeViewModel.state.collectAsState()
-    var pickerFor by remember { mutableStateOf<Boolean?>(null) } // true=from, false=to, null=hidden
 
     // rate alerts: bell on the market cards — a tracked market becomes a
     // local alert in one tap (add dialog pre-filled with the pair)
@@ -376,21 +385,8 @@ fun HomeScreen(
                         )
 
                         Spacer(Modifier.height(16.dp))
-                        QuickExchangeSection(
-                            amount = state.amount,
-                            onAmountChange = viewModel::onAmountChange,
-                            from = state.fromCurrency,
-                            to = state.toCurrency,
-                            convertedAmount = state.convertedAmount,
-                            isLoading = state.isLoading,
-                            error = state.error,
-                            onPickFrom = { pickerFor = true },
-                            onPickTo = { pickerFor = false },
-                            onSwap = viewModel::swapCurrencies,
-                            swapEnabled = state.fromCurrency?.name !in CurrenciesCatalog.assetCodes,
-                            onExecute = viewModel::convert,
-                            onOpenConverter = onOpenConverter,
-                        )
+                        // shortcut only: the converter is a root of its own
+                        ConverterShortcut(onOpenConverter = onOpenConverter)
                     }
                     Column(modifier = Modifier.width(292.dp)) {
                         FavoritesPanel(
@@ -407,30 +403,52 @@ fun HomeScreen(
                     }
                 }
             } else {
-                // ============ 1. Market Overview ================================
+                // ============ Option C compact Home ===========================
+                // Spotlight -> watchlist -> gold -> other metals -> shortcuts ->
+                // recent activity. Discovery only: the converter has its own
+                // root, so nothing on Home executes or records a conversion.
+                val cards = homeState.pairCards.ifEmpty {
+                    cardsRates.map { PairCardData(quote = it.name, rate = it.rate) }
+                }
+                val alertedQuotes = rateAlertsViewModel.alerts.map { it.quote }.toSet()
+
+                // 1. headline
+                HomeHeadline()
+
+                // 2. spotlight: the first tracked market, full card
                 MarketOverviewSection(
-                    pairCards = homeState.pairCards.ifEmpty {
-                        cardsRates.map { PairCardData(quote = it.name, rate = it.rate) }
-                    },
+                    pairCards = cards.take(1),
                     base = marketBase,
-                    alertedQuotes = rateAlertsViewModel.alerts.map { it.quote }.toSet(),
+                    alertedQuotes = alertedQuotes,
                     onAddAlert = { alertQuote = it },
                     onOpenRateAlerts = onOpenRateAlerts,
                     chartStyle = chartStyle,
-                    skeletonCount = expectedCardCount,
+                    skeletonCount = 1,
                     historyLoading = homeState.isLoading,
                 )
 
-                // ============ 2. Gold (per-gram by karat) ====================
-                Spacer(Modifier.height(32.dp))
+                // 3. the rest of the watchlist as compact rows
+                if (cards.size > 1) {
+                    Spacer(Modifier.height(20.dp))
+                    WatchlistRows(
+                        cards = cards.drop(1),
+                        base = marketBase,
+                        alertedQuotes = alertedQuotes,
+                        onAddAlert = { alertQuote = it },
+                        onOpenPair = onOpenPair,
+                    )
+                }
+
+                // 4. Gold (per-gram by karat) - unchanged feature set
+                Spacer(Modifier.height(28.dp))
                 GoldSection(
                     state = goldState,
                     onConvertGold = onConvertGold,
                     onRetry = goldVm::retry,
                 )
 
-                // metals v3, Option C — same placement rule as the expanded
-                // branch: Home Gold stays authoritative, the LIVE strip below
+                // metals v3, Option C - Home Gold stays authoritative, the
+                // LIVE strip below loads its own three quotes
                 Spacer(Modifier.height(12.dp))
                 MetalsLiveStrip(
                     state = metalsState,
@@ -438,24 +456,12 @@ fun HomeScreen(
                     onRetry = metalsVm::retry,
                 )
 
-                Spacer(Modifier.height(32.dp))
-                QuickExchangeSection(
-                    amount = state.amount,
-                    onAmountChange = viewModel::onAmountChange,
-                    from = state.fromCurrency,
-                    to = state.toCurrency,
-                    convertedAmount = state.convertedAmount,
-                    isLoading = state.isLoading,
-                    error = state.error,
-                    onPickFrom = { pickerFor = true },
-                    onPickTo = { pickerFor = false },
-                    onSwap = viewModel::swapCurrencies,
-                    swapEnabled = state.fromCurrency?.name !in CurrenciesCatalog.assetCodes,
-                    onExecute = viewModel::convert,
-                    onOpenConverter = onOpenConverter,
-                )
+                // 5. shortcut to the dedicated converter
+                Spacer(Modifier.height(28.dp))
+                ConverterShortcut(onOpenConverter = onOpenConverter)
 
-                Spacer(Modifier.height(32.dp))
+                // 6. history entry + recent activity
+                Spacer(Modifier.height(28.dp))
                 RecentActivitySection(
                     transactions = homeState.recentTransactions,
                     onOpenHistory = onOpenHistory,
@@ -465,22 +471,6 @@ fun HomeScreen(
             Spacer(Modifier.height(48.dp))
         }
     }
-    }
-
-    pickerFor?.let { pickingFrom ->
-        CurrencyPickerSheet(
-            visible = true,
-            currencies = state.currencies,
-            title = if (pickingFrom) stringResource(Res.string.home_from_currency) else stringResource(Res.string.home_to_currency),
-            onDismiss = { pickerFor = null },
-            onCurrencySelected = { currency ->
-                if (pickingFrom) viewModel.selectFromCurrency(currency)
-                else viewModel.selectToCurrency(currency)
-                pickerFor = null
-            },
-            // metals convert one way only: To is always fiat
-            fiatOnly = !pickingFrom,
-        )
     }
 
     // market-card bell → add an alert for that pair
@@ -1023,166 +1013,172 @@ private fun LiveChip() {
     }
 }
 
-// ------------------------------------------------------- 2. quick exchange
+// ------------------------------------------------ Option C: Home shortcuts
 
+/** Option C headline: discovery first - the converter is one tap away. */
 @Composable
-private fun QuickExchangeSection(
-    amount: String,
-    onAmountChange: (String) -> Unit,
-    from: Currency?,
-    to: Currency?,
-    convertedAmount: Double?,
-    isLoading: Boolean,
-    error: String?,
-    onPickFrom: () -> Unit,
-    onPickTo: () -> Unit,
-    onSwap: () -> Unit,
-    onExecute: () -> Unit,
-    onOpenConverter: () -> Unit,
-    // metals convert one way only: no swap when From is a metal (it
-    // would land on the fiat-only To side)
-    swapEnabled: Boolean = true,
-) {
-    SectionHeader(title = stringResource(Res.string.quick_title), icon = Icons.Outlined.SwapHoriz)
-    Spacer(Modifier.height(16.dp))
-
-    BentoCard(fill = LedgerColors.NavyPanel) {
-        LedgerInput(
-            value = amount,
-            onValueChange = onAmountChange,
-            label = stringResource(Res.string.common_amount),
-            placeholder = stringResource(Res.string.quick_amount_placeholder),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        )
-        Spacer(Modifier.height(16.dp))
-
-        CurrencyRow(label = stringResource(Res.string.common_from), currency = from, onClick = onPickFrom)
-
-        // swap ⇄ — centered between the two currency rows, compact
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(LedgerColors.GreenSoft)
-                    .then(if (swapEnabled) Modifier.clickable(onClick = onSwap) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.SwapHoriz,
-                    contentDescription = stringResource(Res.string.quick_swap_desc),
-                    tint = LedgerColors.Green.copy(alpha = if (swapEnabled) 1f else 0.35f),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-
-        CurrencyRow(label = stringResource(Res.string.common_to), currency = to, onClick = onPickTo)
-
-        Spacer(Modifier.height(12.dp))
-
-        if (error != null) {
-            Text(
-                text = error,
-                style = MaterialTheme.typography.bodySmall,
-                color = LedgerColors.Error,
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-
-        val result = convertedAmount
+private fun HomeHeadline() {
+    Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)) {
         Text(
-            text = when {
-                result != null -> formatLedgerNumber(result)
-                isLoading -> "…"
-                else -> "—"
-            },
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = if (result != null) LedgerColors.Green else LedgerColors.TextTertiary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            text = stringResource(Res.string.home_headline),
+            style = MaterialTheme.typography.headlineMedium,
+            color = LedgerColors.TextPrimary,
         )
-        Spacer(Modifier.height(12.dp))
-
-        // design fee row: "Fee (0.01%)  $0.10 USD"
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(Res.string.home_fee),
-                style = MaterialTheme.typography.labelMedium,
-                color = LedgerColors.TextMuted,
-            )
-            Text(
-                text = stringResource(Res.string.home_fee_value),
-                style = MaterialTheme.typography.labelMedium,
-                color = LedgerColors.TextSecondary,
-                textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        LedgerButton(
-            text = stringResource(Res.string.home_execute_exchange),
-            onClick = onExecute,
-            modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
-            enabled = !isLoading,
-        )
-        LedgerButton(
-            text = stringResource(Res.string.home_open_full_converter),
-            onClick = onOpenConverter,
-            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
-            variant = LedgerButtonVariant.GHOST,
-            trailingIcon = Icons.AutoMirrored.Outlined.ArrowRightAlt,
+        Text(
+            text = stringResource(Res.string.home_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LedgerColors.TextMuted,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }
 
+/** The tracked markets behind the spotlight, as compact rows. */
 @Composable
-private fun CurrencyRow(
-    label: String,
-    currency: Currency?,
-    onClick: () -> Unit,
+private fun WatchlistRows(
+    cards: List<PairCardData>,
+    base: String,
+    alertedQuotes: Set<String>,
+    onAddAlert: (String) -> Unit,
+    onOpenPair: (base: String, quote: String) -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .background(LedgerColors.NavyDeep)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = LedgerColors.TextMuted,
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = currency?.name ?: stringResource(Res.string.home_select),
+                text = stringResource(Res.string.home_watchlist),
                 style = MaterialTheme.typography.titleMedium,
                 color = LedgerColors.TextPrimary,
             )
-            currency?.let {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(Res.string.home_change_7d),
+                style = MaterialTheme.typography.labelSmall,
+                color = LedgerColors.TextMuted,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        cards.forEachIndexed { index, card ->
+            WatchlistRow(
+                card = card,
+                base = base,
+                hasAlert = card.quote in alertedQuotes,
+                onAlert = { onAddAlert(card.quote) },
+                onClick = { onOpenPair(base, card.quote) },
+                showDivider = index < cards.lastIndex,
+            )
+        }
+    }
+}
+
+/** One tracked market: badge, pair, live rate, 7-day change, alert bell. */
+@Composable
+private fun WatchlistRow(
+    card: PairCardData,
+    base: String,
+    hasAlert: Boolean,
+    onAlert: () -> Unit,
+    onClick: () -> Unit,
+    showDivider: Boolean,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(LedgerColors.GreenSoft),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    text = it.fullCountryName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LedgerColors.TextTertiary,
+                    text = card.quote.take(2).uppercase(),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.Green,
                 )
             }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${card.quote} / $base",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.TextPrimary,
+                )
+                Text(
+                    text = shortCurrencyName(card.quote),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LedgerColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = formatLedgerNumber(card.rate),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = LedgerNumeric,
+                ),
+                color = LedgerColors.TextPrimary,
+            )
+            Spacer(Modifier.width(10.dp))
+            val delta = card.deltaPercent
+            if (delta == null) {
+                Text(text = "—", style = MaterialTheme.typography.labelSmall, color = LedgerColors.TextMuted)
+            } else {
+                DeltaChip(percent = delta)
+            }
+            Spacer(Modifier.width(6.dp))
+            AlertBell(pair = card.quote, hasAlert = hasAlert, onAlert = onAlert)
         }
-        Text(
-            text = stringResource(Res.string.home_change),
-            style = MaterialTheme.typography.labelSmall,
-            color = LedgerColors.BlueSoft,
-        )
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 52.dp),
+                thickness = 1.dp,
+                color = LedgerColors.BorderSoft,
+            )
+        }
+    }
+}
+
+/**
+ * Shortcut to the dedicated converter root. Prefills nothing and records
+ * nothing - the explicit Convert action lives on the Convert screen.
+ */
+@Composable
+private fun ConverterShortcut(onOpenConverter: () -> Unit) {
+    BentoCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .clickable(onClick = onOpenConverter),
+        fill = LedgerColors.GreenSoft,
+        cornerRadius = 18.dp,
+        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(Res.string.home_cta_convert_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.TextPrimary,
+                )
+                Text(
+                    text = stringResource(Res.string.home_cta_convert_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LedgerColors.TextMuted,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                contentDescription = null,
+                tint = LedgerColors.Green,
+            )
+        }
     }
 }
 

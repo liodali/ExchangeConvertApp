@@ -440,4 +440,10 @@
     <string name="rates_no_favourites_body">Os mercados marcados aparecem neste filtro. Gerencie-os em Conta.</string>
     <string name="rates_show_all">Mostrar todas as cotações</string>
     <string name="rates_favourite_desc">%1$s é um favorito</string>
+    <string name="home_headline">Mercados, sem ruído.</string>
+    <string name="home_subtitle">Uma visão focada nos ativos que importam para você.</string>
+    <string name="home_watchlist">Sua lista de acompanhamento</string>
+    <string name="home_change_7d">Variação em 7 dias</string>
+    <string name="home_cta_convert_title">Tem um valor em mente?</string>
+    <string name="home_cta_convert_subtitle">Abrir o conversor dedicado</string>
 </resources>

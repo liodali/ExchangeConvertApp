@@ -440,4 +440,10 @@
     <string name="rates_no_favourites_body">Los mercados marcados aparecen en este filtro. Gestiónalos desde Cuenta.</string>
     <string name="rates_show_all">Mostrar todas las tasas</string>
     <string name="rates_favourite_desc">%1$s es un favorito</string>
+    <string name="home_headline">Mercados sin ruido.</string>
+    <string name="home_subtitle">Una visión centrada en los activos que te importan.</string>
+    <string name="home_watchlist">Tu lista de seguimiento</string>
+    <string name="home_change_7d">Cambio en 7 días</string>
+    <string name="home_cta_convert_title">¿Tienes una cantidad en mente?</string>
+    <string name="home_cta_convert_subtitle">Abrir el conversor de divisas</string>
 </resources>

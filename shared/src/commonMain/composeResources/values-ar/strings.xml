@@ -440,4 +440,10 @@
     <string name="rates_no_favourites_body">تظهر الأسواق المعلّمة بنجمة في عامل التصفية هذا. يمكنك إدارتها من الحساب.</string>
     <string name="rates_show_all">عرض جميع الأسعار</string>
     <string name="rates_favourite_desc">%1$s من المفضلة</string>
+    <string name="home_headline">الأسواق، بلا ضجيج.</string>
+    <string name="home_subtitle">نظرة مركّزة على الأصول التي تهمك.</string>
+    <string name="home_watchlist">قائمة متابعتك</string>
+    <string name="home_change_7d">تغير 7 أيام</string>
+    <string name="home_cta_convert_title">لديك مبلغ في ذهنك؟</string>
+    <string name="home_cta_convert_subtitle">افتح محول العملات المركّز</string>
 </resources>

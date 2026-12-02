@@ -424,6 +424,7 @@ private fun SandboxNavHost(
                         navController.selectRoot(PrimaryDestination.CONVERT)
                     },
                     onOpenHistory = { push(Routes.HISTORY) },
+                    onOpenPair = onOpenPair,
                     onOpenRateAlerts = { push(Routes.RATE_ALERTS) },
                     onOpenMetal = { metal ->
                         MetalRouteHolder.pendingMetalCode = metal.code
