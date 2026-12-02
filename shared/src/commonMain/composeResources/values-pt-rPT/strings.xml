@@ -185,4 +185,6 @@
     <string name="rates_show_all">Mostrar todas as cotações</string>
     <string name="home_subtitle">Uma visão focada nos ativos que importam para si.</string>
     <string name="home_watchlist">A sua lista de acompanhamento</string>
+    <string name="conv_updates_as_you_type">O resultado é atualizado enquanto digita.</string>
+    <string name="conv_disclaimer">Apenas indicativo. Não é realizada qualquer transferência ou negociação.</string>
 </resources>

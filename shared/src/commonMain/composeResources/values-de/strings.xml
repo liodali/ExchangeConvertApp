@@ -446,4 +446,7 @@
     <string name="home_change_7d">7-Tage-Änderung</string>
     <string name="home_cta_convert_title">Hast du einen Betrag im Kopf?</string>
     <string name="home_cta_convert_subtitle">Den fokussierten Währungsrechner öffnen</string>
+    <string name="conv_subtitle">Ein klarer Betrag. Ein klares Ergebnis.</string>
+    <string name="conv_updates_as_you_type">Das Ergebnis aktualisiert sich, während du tippst.</string>
+    <string name="conv_disclaimer">Nur indikativ. Keine Überweisung, kein Handel.</string>
 </resources>

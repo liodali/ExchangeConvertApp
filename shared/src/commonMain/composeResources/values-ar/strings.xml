@@ -446,4 +446,7 @@
     <string name="home_change_7d">تغير 7 أيام</string>
     <string name="home_cta_convert_title">لديك مبلغ في ذهنك؟</string>
     <string name="home_cta_convert_subtitle">افتح محول العملات المركّز</string>
+    <string name="conv_subtitle">مبلغ واضح. نتيجة واضحة.</string>
+    <string name="conv_updates_as_you_type">تتحدّث النتيجة أثناء الكتابة.</string>
+    <string name="conv_disclaimer">للإسترشاد فقط. لا تتم أي عمليات تحويل أو تداول.</string>
 </resources>

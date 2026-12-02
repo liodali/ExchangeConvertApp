@@ -447,15 +447,10 @@ fun ExchangeCurrencyApp(
                     PageCanvas {
                     ConverterCurrencyScreen(
                         viewModel = viewModel,
-                        // separate instance from the History tab (Koin factory)
-                        historyViewModel = remember {
-                            KoinPlatform.getKoin()?.get<HistoryViewModel>() ?: historyViewModel
-                        },
-                        chartStyle = chartStyle,
                         // a root: the bar navigates, system back still leaves it
                         onBack = null,
                         onOpenFullConverter = { navController.navigate(Routes.FULL_CONVERTER) },
-                        isExpanded = mode.isExpanded,
+                        username = sharedState.username,
                     )
                     }
                 }

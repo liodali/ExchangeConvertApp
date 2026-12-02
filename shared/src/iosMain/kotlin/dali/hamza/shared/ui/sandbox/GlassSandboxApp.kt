@@ -173,7 +173,6 @@ fun GlassSandboxApp(
         val historyViewModel = remember {
             HistoryViewModel(repository ?: error("initSharedKoin() must run first"))
         }
-        val converterHistoryViewModel = remember { koin.get<HistoryViewModel>() ?: historyViewModel }
         val ratesViewModel = remember {
             koin.get<RatesViewModel>() ?: RatesViewModel(repository ?: error("initSharedKoin() must run first"))
         }
@@ -283,7 +282,6 @@ fun GlassSandboxApp(
                                 viewModel = viewModel,
                                 accountViewModel = accountViewModel,
                                 historyViewModel = historyViewModel,
-                                converterHistoryViewModel = converterHistoryViewModel,
                                 ratesViewModel = ratesViewModel,
                                 historyPairOverride = historyPairOverride,
                                 homeViewModel = homeViewModel,
@@ -384,7 +382,6 @@ private fun SandboxNavHost(
     viewModel: SharedViewModel,
     accountViewModel: AccountViewModel,
     historyViewModel: HistoryViewModel,
-    converterHistoryViewModel: HistoryViewModel,
     ratesViewModel: RatesViewModel,
     historyPairOverride: Pair<String, String>?,
     homeViewModel: HomeViewModel,
@@ -451,13 +448,10 @@ private fun SandboxNavHost(
             Canvas {
                 ConverterCurrencyScreen(
                     viewModel = viewModel,
-                    historyViewModel = converterHistoryViewModel,
-                    chartStyle = chartStyle,
-                    // Option C root: the header arrow returns to Home until the
-                    // Convert root drops its pushed-screen back affordance
-                    onBack = { navController.selectRoot(PrimaryDestination.HOME) },
+                    // a root: no back arrow, the bar navigates
+                    onBack = null,
                     onOpenFullConverter = { push(Routes.FULL_CONVERTER) },
-                    isExpanded = mode.isExpanded,
+                    username = sharedState.username,
                 )
             }
         }

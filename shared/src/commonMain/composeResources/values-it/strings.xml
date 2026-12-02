@@ -445,4 +445,7 @@
     <string name="home_change_7d">Variazione a 7 giorni</string>
     <string name="home_cta_convert_title">Hai un importo in mente?</string>
     <string name="home_cta_convert_subtitle">Apri il convertitore dedicato</string>
+    <string name="conv_subtitle">Un importo chiaro. Un risultato chiaro.</string>
+    <string name="conv_updates_as_you_type">Il risultato si aggiorna mentre digiti.</string>
+    <string name="conv_disclaimer">Solo indicativo. Nessun trasferimento o trading.</string>
 </resources>

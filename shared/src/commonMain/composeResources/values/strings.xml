@@ -447,4 +447,7 @@
     <string name="home_change_7d">7-day change</string>
     <string name="home_cta_convert_title">Have an amount in mind?</string>
     <string name="home_cta_convert_subtitle">Open the focused currency converter</string>
+    <string name="conv_subtitle">A clear amount. A clear result.</string>
+    <string name="conv_updates_as_you_type">The result updates as you type.</string>
+    <string name="conv_disclaimer">Indicative only. No transfer or trading is performed.</string>
 </resources>

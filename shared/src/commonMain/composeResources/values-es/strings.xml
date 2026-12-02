@@ -446,4 +446,7 @@
     <string name="home_change_7d">Cambio en 7 días</string>
     <string name="home_cta_convert_title">¿Tienes una cantidad en mente?</string>
     <string name="home_cta_convert_subtitle">Abrir el conversor de divisas</string>
+    <string name="conv_subtitle">Una cantidad clara. Un resultado claro.</string>
+    <string name="conv_updates_as_you_type">El resultado se actualiza mientras escribes.</string>
+    <string name="conv_disclaimer">Solo indicativo. No se realizan transferencias ni operaciones.</string>
 </resources>
