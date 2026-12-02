@@ -421,4 +421,23 @@
     <string name="metals_stale_note">آخر الأسعار المحمّلة — فشل التحديث</string>
     <string name="metals_usd_fallback">غير مقوّم بـ %1$s — يتم عرض الدولار</string>
     <string name="metals_selected_desc">تم اختيار %1$s</string>
+    <string name="rates_intro">ابحث عن سعر. أبقِ المفضلة لديك قريبة.</string>
+    <string name="rates_search_hint">ابحث بالاسم أو رمز العملة</string>
+    <string name="rates_seg_currencies">العملات</string>
+    <string name="rates_seg_crypto">عملات رقمية · قريبًا</string>
+    <string name="rates_filter_favourites">المفضلة</string>
+    <string name="rates_table_equals">1 %1$s يساوي</string>
+    <string name="rates_table_change">تغير اليوم</string>
+    <string name="rates_metals_teaser_title">المعادن الثمينة</string>
+    <string name="rates_metals_teaser_desc">الذهب والفضة · السعر للأونصة Troy</string>
+    <string name="rates_disclaimer">أسعار إرشادية وليست أسعار تنفيذ.</string>
+    <string name="rates_error_title">تعذر تحميل الأسعار</string>
+    <string name="rates_error_body">تحقق من اتصالك وحاول مرة أخرى. مفضلاتك وتنبيهاتك المحفوظة في أمان.</string>
+    <string name="rates_no_match_title">لا توجد نتائج لـ «%1$s»</string>
+    <string name="rates_no_match_body">جرّب اسم عملة أو رمز ISO أو تهجئة مختلفة.</string>
+    <string name="rates_clear_search">مسح البحث</string>
+    <string name="rates_no_favourites_title">لا توجد مفضلة هنا</string>
+    <string name="rates_no_favourites_body">تظهر الأسواق المعلّمة بنجمة في عامل التصفية هذا. يمكنك إدارتها من الحساب.</string>
+    <string name="rates_show_all">عرض جميع الأسعار</string>
+    <string name="rates_favourite_desc">%1$s من المفضلة</string>
 </resources>

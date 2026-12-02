@@ -21,9 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dali.hamza.shared.ui.icons.Icons
-import dali.hamza.shared.ui.icons.outlined.History
 import dali.hamza.shared.ui.icons.outlined.Home
 import dali.hamza.shared.ui.icons.outlined.Person
+import dali.hamza.shared.ui.icons.outlined.QueryStats
+import dali.hamza.shared.ui.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,31 +38,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import echangecurrencyapp.shared.generated.resources.Res
 import echangecurrencyapp.shared.generated.resources.nav_account
-import echangecurrencyapp.shared.generated.resources.nav_history
+import echangecurrencyapp.shared.generated.resources.nav_convert
 import echangecurrencyapp.shared.generated.resources.nav_home
+import echangecurrencyapp.shared.generated.resources.nav_rates
 import dali.hamza.shared.platform.isIos
+import dali.hamza.shared.ui.Routes
 import dali.hamza.shared.ui.theme.LedgerColors
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Top-level destinations of the Sovereign Ledger app — 3 tabs matching the
- * design's bottom navigation (Home · History · Account).
+ * Compact primary destinations — Option C's four roots (Home · Rates ·
+ * Convert · Account). Route IDs and order mirror the shared navigation
+ * contract (`PrimaryDestination`); only the chrome differs per platform.
  */
-enum class LedgerDestination(val icon: ImageVector) {
-    HOME(Icons.Outlined.Home),
-    HISTORY(Icons.Outlined.History),
-    ACCOUNT(Icons.Outlined.Person),
+enum class LedgerDestination(val route: String, val icon: ImageVector) {
+    HOME(Routes.HOME, Icons.Outlined.Home),
+    RATES(Routes.RATES, Icons.Outlined.QueryStats),
+    CONVERT(Routes.CONVERTER, Icons.Outlined.SwapHoriz),
+    ACCOUNT(Routes.ACCOUNT, Icons.Outlined.Person),
 }
 
 /** Localized tab label (enum constructors cannot be composable). */
 @Composable
 fun LedgerDestination.label(): String = when (this) {
     LedgerDestination.HOME -> stringResource(Res.string.nav_home)
-    LedgerDestination.HISTORY -> stringResource(Res.string.nav_history)
+    LedgerDestination.RATES -> stringResource(Res.string.nav_rates)
+    LedgerDestination.CONVERT -> stringResource(Res.string.nav_convert)
     LedgerDestination.ACCOUNT -> stringResource(Res.string.nav_account)
 }
 
@@ -94,12 +104,23 @@ val LocalNativeNavClearance = staticCompositionLocalOf<Dp?> { null }
 fun ledgerNavClearance(): Dp {
     LocalNativeNavClearance.current?.let { return it }
     return if (isIos()) {
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-            CapsuleHeight + FloatGap + 24.dp
+        capsuleClearance(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     } else {
         0.dp
     }
 }
+
+/**
+ * Clearance for a ROOT under the Compose capsule — the formula
+ * [ledgerNavClearance] falls back to on iOS. The shell provides it through
+ * [LocalNativeNavClearance] so ownership lives in one place: roots keep the
+ * room, also while the bar is transiently hidden, so content does not jump.
+ */
+fun capsuleClearance(navigationBarBottom: Dp): Dp =
+    navigationBarBottom + CapsuleHeight + FloatGap + 24.dp
+
+/** Clearance for a page without the capsule: pushed routes and the rail shell. */
+fun pageClearance(navigationBarBottom: Dp): Dp = navigationBarBottom + 24.dp
 
 /**
  * Ledger bottom navigation — platform split:
@@ -212,7 +233,8 @@ private fun LedgerNavItem(
     // its inset, and its height is fixed rather than derived from the label.
     val pill = if (glass) RoundedCornerShape(IndicatorRadius) else RoundedCornerShape(16.dp)
     val contentColor by animateColorAsState(
-        targetValue = if (selected) LedgerColors.Blue else LedgerColors.TextMuted,
+        // the semantic accent, never the legacy info-blue
+        targetValue = if (selected) LedgerColors.Green else LedgerColors.TextMuted,
         animationSpec = tween(200),
         label = "navColor",
     )
@@ -225,7 +247,7 @@ private fun LedgerNavItem(
                         // glass lens: faint accent tint under a bright gradient
                         // cap, edged with the specular hairline
                         Modifier
-                            .background(LedgerColors.Blue.copy(alpha = 0.10f))
+                            .background(LedgerColors.Green.copy(alpha = 0.14f))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
@@ -248,6 +270,11 @@ private fun LedgerNavItem(
                 indication = null,
                 onClick = onClick,
             )
+            // selection is semantics as well as colour (Option C accessibility)
+            .semantics {
+                role = Role.Tab
+                if (selected) this.selected = true
+            }
             .padding(
                 horizontal = if (glass) 18.dp else 24.dp,
                 vertical = if (glass) 7.dp else 8.dp,

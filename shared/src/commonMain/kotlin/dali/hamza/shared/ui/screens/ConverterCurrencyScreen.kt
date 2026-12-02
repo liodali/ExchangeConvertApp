@@ -97,7 +97,7 @@ import dali.hamza.shared.ui.viewmodel.SharedViewModel
 fun ConverterCurrencyScreen(
     viewModel: SharedViewModel,
     historyViewModel: HistoryViewModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onOpenFullConverter: () -> Unit = {},
     chartStyle: LedgerChartStyle = LedgerChartStyle.LINE,
     isExpanded: Boolean = false,

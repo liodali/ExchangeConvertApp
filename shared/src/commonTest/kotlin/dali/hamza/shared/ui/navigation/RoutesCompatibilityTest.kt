@@ -10,6 +10,7 @@ class RoutesCompatibilityTest {
     fun existingRouteIdsRemainCompatibleWithHostsWidgetsAndAgentTools() {
         val expected = mapOf(
             "home" to Routes.HOME,
+            "rates" to Routes.RATES,
             "history" to Routes.HISTORY,
             "account" to Routes.ACCOUNT,
             "converter" to Routes.CONVERTER,
@@ -33,7 +34,7 @@ class RoutesCompatibilityTest {
     @Test
     fun everyExistingRouteHasAnOptionCOwner() {
         val routes = listOf(
-            Routes.HOME, Routes.HISTORY, Routes.ACCOUNT, Routes.CONVERTER,
+            Routes.HOME, Routes.RATES, Routes.HISTORY, Routes.ACCOUNT, Routes.CONVERTER,
             Routes.FULL_CONVERTER, Routes.RATE_ALERTS, Routes.METALS,
             Routes.WIDGETS, Routes.FAQ, Routes.SUPPORT, Routes.CONTACT,
             Routes.FEEDBACK, Routes.CHAT, Routes.TERMS, Routes.PRIVACY, Routes.ABOUT,
@@ -48,9 +49,11 @@ class RoutesCompatibilityTest {
     }
 
     @Test
-    fun foundationDoesNotCutTheCurrentShellOverToOptionC() {
-        // Replace this legacy guard deliberately when the new NavHost/bar lands.
-        assertEquals(setOf("home", "history", "account"), Routes.topLevel)
-        assertFalse(Routes.RATES in Routes.topLevel)
+    fun shellRootsAreTheOptionCFour() {
+        // Deliberate cutover (Phase 2): Rates and Convert are roots, History
+        // is pushed. The compact bar, the rail and the native iOS chrome all
+        // derive from this set — keep it and `PrimaryDestination` in lock-step.
+        assertEquals(setOf("home", "rates", "converter", "account"), Routes.topLevel)
+        assertEquals(PrimaryDestination.entries.map { it.route }.toSet(), Routes.topLevel)
     }
 }

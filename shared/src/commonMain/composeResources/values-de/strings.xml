@@ -421,4 +421,23 @@
     <string name="metals_stale_note">Zuletzt geladene Kurse — Aktualisierung fehlgeschlagen</string>
     <string name="metals_usd_fallback">Nicht in %1$s notiert — USD wird angezeigt</string>
     <string name="metals_selected_desc">%1$s ausgewählt</string>
+    <string name="rates_intro">Finde einen Kurs. Deine Favoriten bleiben in der Nähe.</string>
+    <string name="rates_search_hint">Name oder Währungscode suchen</string>
+    <string name="rates_seg_currencies">Währungen</string>
+    <string name="rates_seg_crypto">Krypto · bald</string>
+    <string name="rates_filter_favourites">Favoriten</string>
+    <string name="rates_table_equals">1 %1$s ENTSPRICHT</string>
+    <string name="rates_table_change">TAGESÄNDERUNG</string>
+    <string name="rates_metals_teaser_title">Edelmetalle</string>
+    <string name="rates_metals_teaser_desc">Gold &amp; Silber · Preis pro Feinunze</string>
+    <string name="rates_disclaimer">Indikative Kurse, keine Ausführungspreise.</string>
+    <string name="rates_error_title">Kurse konnten nicht geladen werden</string>
+    <string name="rates_error_body">Prüfe deine Verbindung und versuche es erneut. Deine Favoriten und gespeicherten Alerts sind sicher.</string>
+    <string name="rates_no_match_title">Keine Treffer für „%1$s“</string>
+    <string name="rates_no_match_body">Versuche einen Währungsnamen, ISO-Code oder eine andere Schreibweise.</string>
+    <string name="rates_clear_search">Suche löschen</string>
+    <string name="rates_no_favourites_title">Hier gibt es keine Favoriten</string>
+    <string name="rates_no_favourites_body">Markierte Märkte erscheinen in diesem Filter. Verwalte sie unter Konto.</string>
+    <string name="rates_show_all">Alle Kurse anzeigen</string>
+    <string name="rates_favourite_desc">%1$s ist ein Favorit</string>
 </resources>

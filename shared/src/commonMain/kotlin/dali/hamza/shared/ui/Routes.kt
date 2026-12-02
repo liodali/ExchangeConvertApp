@@ -24,12 +24,13 @@ object Routes {
     const val PRIVACY = "privacy"
     const val ABOUT = "about"
 
-    /** Reserved for Option C; not registered in the current NavHost yet. */
+    /** Option C Rates root — the dedicated browsing/comparison screen. */
     const val RATES = "rates"
 
     /**
-     * Current shell destinations, deliberately unchanged during the foundation
-     * step. The Option C contract does not switch the live UI to four tabs.
+     * Roots of the Option C shell, in bar order: Home · Rates · Convert ·
+     * Account. History is a pushed route. Kept identical to
+     * `PrimaryDestination.entries` (guarded by `RoutesCompatibilityTest`).
      */
-    val topLevel = setOf(HOME, HISTORY, ACCOUNT)
+    val topLevel = setOf(HOME, RATES, CONVERTER, ACCOUNT)
 }

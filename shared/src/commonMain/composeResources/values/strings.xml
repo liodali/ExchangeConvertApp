@@ -422,4 +422,23 @@
     <string name="metals_usd_fallback">Not quoted in %1$s — showing USD</string>
     <string name="metals_selected_desc">%1$s selected</string>
     <string name="gold_unit_desc">Mass unit</string>
+    <string name="rates_intro">Find a rate. Keep your favourites close.</string>
+    <string name="rates_search_hint">Search name or currency code</string>
+    <string name="rates_seg_currencies">Currencies</string>
+    <string name="rates_seg_crypto">Crypto · soon</string>
+    <string name="rates_filter_favourites">Favourites</string>
+    <string name="rates_table_equals">1 %1$s EQUALS</string>
+    <string name="rates_table_change">DAY CHANGE</string>
+    <string name="rates_metals_teaser_title">Precious metals</string>
+    <string name="rates_metals_teaser_desc">Gold &amp; silver · quoted per troy oz</string>
+    <string name="rates_disclaimer">Indicative rates, not execution prices.</string>
+    <string name="rates_error_title">Rates could not load</string>
+    <string name="rates_error_body">Check your connection and try again. Your favourites and saved alerts are safe.</string>
+    <string name="rates_no_match_title">No match for “%1$s”</string>
+    <string name="rates_no_match_body">Try a currency name, ISO code, or a different spelling.</string>
+    <string name="rates_clear_search">Clear search</string>
+    <string name="rates_no_favourites_title">No favourites here</string>
+    <string name="rates_no_favourites_body">Starred markets appear in this filter. Manage them from Account.</string>
+    <string name="rates_show_all">Show all rates</string>
+    <string name="rates_favourite_desc">%1$s is a favourite</string>
 </resources>

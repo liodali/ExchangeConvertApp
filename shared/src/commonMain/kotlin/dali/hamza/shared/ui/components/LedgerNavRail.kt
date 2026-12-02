@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import dali.hamza.shared.ui.icons.Icons
 import dali.hamza.shared.ui.icons.outlined.HelpOutline
 import dali.hamza.shared.ui.icons.outlined.History
+import dali.hamza.shared.ui.icons.outlined.Home
 import dali.hamza.shared.ui.icons.outlined.Person
 import dali.hamza.shared.ui.icons.outlined.QueryStats
 import dali.hamza.shared.ui.icons.outlined.Settings
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import echangecurrencyapp.shared.generated.resources.Res
 import echangecurrencyapp.shared.generated.resources.nav_account
+import echangecurrencyapp.shared.generated.resources.nav_convert
 import echangecurrencyapp.shared.generated.resources.nav_history
 import echangecurrencyapp.shared.generated.resources.nav_overview
 import echangecurrencyapp.shared.generated.resources.nav_rates
@@ -50,14 +52,14 @@ import dali.hamza.shared.platform.isIos
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Rail destinations for the tablet/iPad shell (plans/tablet-ui.md) —
- * the design's five: Overview · Rates · History · Account · Support.
- * Rates maps to the app's converter surface until the dedicated Rates
- * screen ships (tablet plan Phase 3).
+ * Rail destinations for the tablet/iPad shell (plans/tablet-ui.md) — the
+ * Option C roots (Overview · Rates · Convert · Account) plus History and
+ * Support, which stay one tap away on wide screens instead of in a bar.
  */
 enum class LedgerRailDestination(val icon: ImageVector) {
-    OVERVIEW(Icons.Outlined.QueryStats),
-    RATES(Icons.Outlined.SwapHoriz),
+    OVERVIEW(Icons.Outlined.Home),
+    RATES(Icons.Outlined.QueryStats),
+    CONVERT(Icons.Outlined.SwapHoriz),
     HISTORY(Icons.Outlined.History),
     ACCOUNT(Icons.Outlined.Person),
     SUPPORT(Icons.Outlined.HelpOutline),
@@ -68,6 +70,7 @@ enum class LedgerRailDestination(val icon: ImageVector) {
 fun LedgerRailDestination.label(): String = when (this) {
     LedgerRailDestination.OVERVIEW -> stringResource(Res.string.nav_overview)
     LedgerRailDestination.RATES -> stringResource(Res.string.nav_rates)
+    LedgerRailDestination.CONVERT -> stringResource(Res.string.nav_convert)
     LedgerRailDestination.HISTORY -> stringResource(Res.string.nav_history)
     LedgerRailDestination.ACCOUNT -> stringResource(Res.string.nav_account)
     LedgerRailDestination.SUPPORT -> stringResource(Res.string.nav_support)

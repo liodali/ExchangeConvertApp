@@ -421,4 +421,23 @@
     <string name="metals_stale_note">Últimas tarifas cargadas — falló la actualización</string>
     <string name="metals_usd_fallback">Sin cotización en %1$s — se muestra USD</string>
     <string name="metals_selected_desc">%1$s seleccionado</string>
+    <string name="rates_intro">Encuentra una tasa. Ten tus favoritos a mano.</string>
+    <string name="rates_search_hint">Buscar por nombre o código de moneda</string>
+    <string name="rates_seg_currencies">Monedas</string>
+    <string name="rates_seg_crypto">Cripto · pronto</string>
+    <string name="rates_filter_favourites">Favoritos</string>
+    <string name="rates_table_equals">1 %1$s EQUIVALE A</string>
+    <string name="rates_table_change">CAMBIO DEL DÍA</string>
+    <string name="rates_metals_teaser_title">Metales preciosos</string>
+    <string name="rates_metals_teaser_desc">Oro y plata · cotización por onza troy</string>
+    <string name="rates_disclaimer">Tasas indicativas, no precios de ejecución.</string>
+    <string name="rates_error_title">No se pudieron cargar las tasas</string>
+    <string name="rates_error_body">Comprueba tu conexión e inténtalo de nuevo. Tus favoritos y alertas guardadas están a salvo.</string>
+    <string name="rates_no_match_title">Sin resultados para «%1$s»</string>
+    <string name="rates_no_match_body">Prueba con un nombre de moneda, un código ISO u otra grafía.</string>
+    <string name="rates_clear_search">Borrar búsqueda</string>
+    <string name="rates_no_favourites_title">Aquí no hay favoritos</string>
+    <string name="rates_no_favourites_body">Los mercados marcados aparecen en este filtro. Gestiónalos desde Cuenta.</string>
+    <string name="rates_show_all">Mostrar todas las tasas</string>
+    <string name="rates_favourite_desc">%1$s es un favorito</string>
 </resources>

@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -72,7 +70,6 @@ import androidx.navigation.compose.rememberNavController
 import dali.hamza.shared.common.nowMillis
 import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.data.storage.createSessionStorage
-import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.domain.repository.IRepository
 import dali.hamza.shared.ui.MetalRouteHolder
 import dali.hamza.shared.ui.Routes
@@ -103,6 +100,7 @@ import dali.hamza.shared.ui.screens.LegalScreen
 import dali.hamza.shared.ui.screens.MetalsScreen
 import dali.hamza.shared.ui.screens.OnboardingScreen
 import dali.hamza.shared.ui.screens.RateAlertsScreen
+import dali.hamza.shared.ui.screens.RatesScreen
 import dali.hamza.shared.ui.screens.SupportScreen
 import dali.hamza.shared.ui.screens.WidgetsScreen
 import dali.hamza.shared.ui.theme.ExchangeCurrencyAppTheme
@@ -113,6 +111,7 @@ import dali.hamza.shared.ui.viewmodel.AccountViewModel
 import dali.hamza.shared.ui.viewmodel.HistoryViewModel
 import dali.hamza.shared.ui.viewmodel.HomeViewModel
 import dali.hamza.shared.ui.viewmodel.RateAlertsViewModel
+import dali.hamza.shared.ui.viewmodel.RatesViewModel
 import dali.hamza.shared.ui.viewmodel.SharedUiState
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
 import dali.hamza.shared.data.widgets.WidgetsRepository
@@ -175,6 +174,11 @@ fun GlassSandboxApp(
             HistoryViewModel(repository ?: error("initSharedKoin() must run first"))
         }
         val converterHistoryViewModel = remember { koin.get<HistoryViewModel>() ?: historyViewModel }
+        val ratesViewModel = remember {
+            koin.get<RatesViewModel>() ?: RatesViewModel(repository ?: error("initSharedKoin() must run first"))
+        }
+        // a Rates row opens this pair's price history (read-only, nothing records)
+        var historyPairOverride by remember { mutableStateOf<Pair<String, String>?>(null) }
         val homeViewModel = remember {
             koin.get<HomeViewModel>() ?: HomeViewModel(repository ?: error("initSharedKoin() must run first"))
         }
@@ -280,6 +284,8 @@ fun GlassSandboxApp(
                                 accountViewModel = accountViewModel,
                                 historyViewModel = historyViewModel,
                                 converterHistoryViewModel = converterHistoryViewModel,
+                                ratesViewModel = ratesViewModel,
+                                historyPairOverride = historyPairOverride,
                                 homeViewModel = homeViewModel,
                                 rateAlertsViewModel = rateAlertsViewModel,
                                 widgetsViewModel = widgetsViewModel,
@@ -290,6 +296,10 @@ fun GlassSandboxApp(
                                 onColorPaletteChanged = { colorPalette = it },
                                 onChartStyleChanged = { chartStyle = it },
                                 onMarketPreferencesChanged = { marketPreferences = it },
+                                onOpenPair = { base, quote ->
+                                    historyPairOverride = base to quote
+                                    navController.navigate(Routes.HISTORY)
+                                },
                             )
                         }
 
@@ -375,6 +385,8 @@ private fun SandboxNavHost(
     accountViewModel: AccountViewModel,
     historyViewModel: HistoryViewModel,
     converterHistoryViewModel: HistoryViewModel,
+    ratesViewModel: RatesViewModel,
+    historyPairOverride: Pair<String, String>?,
     homeViewModel: HomeViewModel,
     rateAlertsViewModel: RateAlertsViewModel,
     widgetsViewModel: WidgetsViewModel,
@@ -385,6 +397,7 @@ private fun SandboxNavHost(
     onColorPaletteChanged: (LedgerColorPalette) -> Unit,
     onChartStyleChanged: (LedgerChartStyle) -> Unit,
     onMarketPreferencesChanged: (List<String>) -> Unit,
+    onOpenPair: (base: String, quote: String) -> Unit,
 ) {
     val pop: () -> Unit = { navController.popBackStack() }
     val push: (String) -> Unit = { navController.navigate(it) }
@@ -420,7 +433,18 @@ private fun SandboxNavHost(
             }
         }
         root(Routes.RATES) {
-            Canvas { SandboxRatesPlaceholder() }
+            Canvas {
+                // the real Rates screen (Phase 3) under the native bar
+                RatesScreen(
+                    viewModel = ratesViewModel,
+                    currencies = sharedState.currencies,
+                    favourites = marketPreferences,
+                    username = sharedState.username,
+                    initialBase = sharedState.marketBase.takeIf { it.isNotEmpty() },
+                    onOpenPair = onOpenPair,
+                    onOpenMetals = { push(Routes.METALS) },
+                )
+            }
         }
         root(Routes.CONVERTER) {
             Canvas {
@@ -463,9 +487,11 @@ private fun SandboxNavHost(
                         sharedViewModel = viewModel,
                         historyViewModel = historyViewModel,
                         chartStyle = chartStyle,
+                        pairOverride = historyPairOverride,
                         isExpanded = mode.isExpanded,
+                        onBack = pop,
                     )
-                    // History has no back affordance as a legacy top-level tab
+                    // DEBUG shortcut the UI tests address by label ("Sandbox back")
                     SandboxBackChip(onBack = pop, modifier = Modifier.align(Alignment.BottomStart))
                 }
             }
@@ -776,127 +802,5 @@ private fun SandboxBackChip(onBack: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text("‹", style = MaterialTheme.typography.titleLarge, color = LedgerColors.Blue)
-    }
-}
-
-/**
- * Rates placeholder: the real Rates screen is Phase 3. This list exists to
- * scroll varied, high-contrast content under the native glass — no quotes.
- */
-@Composable
-private fun SandboxRatesPlaceholder() {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 0.dp),
-    ) {
-        item(key = "probe") { GlassProbeHeader() }
-        items(CurrenciesCatalog.currencies, key = { it.name }) { currency ->
-            SandboxCurrencyRow(currency)
-        }
-        item(key = "clearance") {
-            Spacer(Modifier.height(ledgerNavClearance()))
-        }
-    }
-}
-
-@Composable
-private fun GlassProbeHeader() {
-    val swatches = listOf(
-        Color(0xFFFF3B30), Color(0xFFFF9500), Color(0xFFFFCC00), Color(0xFF34C759),
-        Color(0xFF5AC8FA), Color(0xFF007AFF), Color(0xFFAF52DE), Color(0xFFFF2D55),
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(top = 72.dp, bottom = 16.dp),
-    ) {
-        Text(
-            text = "Rates",
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            color = LedgerColors.TextPrimary,
-        )
-        LedgerChip(
-            text = "sandbox placeholder · no quotes",
-            tint = LedgerColors.Gold,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Column(
-            modifier = Modifier
-                .padding(top = 16.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(LedgerColors.Card),
-        ) {
-            Text(
-                text = "GLASS PROBE — scroll this card under the capsule",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = LedgerColors.TextSecondary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                swatches.forEach { swatch ->
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(swatch))
-                }
-            }
-            Text(
-                text = "0123456789",
-                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
-                color = LedgerColors.TextPrimary,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Text(
-                text = "1 EUR = 1.0853 USD",
-                style = MaterialTheme.typography.headlineSmall,
-                color = LedgerColors.Green,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SandboxCurrencyRow(currency: Currency) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(LedgerColors.BlueGlow),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = currency.name.take(1),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = LedgerColors.Blue,
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = currency.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = LedgerColors.TextPrimary,
-            )
-            Text(
-                text = currency.fullCountryName,
-                style = MaterialTheme.typography.bodySmall,
-                color = LedgerColors.TextTertiary,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "—",
-            style = MaterialTheme.typography.titleMedium,
-            color = LedgerColors.TextTertiary,
-        )
     }
 }

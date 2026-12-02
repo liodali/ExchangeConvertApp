@@ -175,4 +175,12 @@
     <string name="gold_loading">A carregar preços do ouro…</string>
     <string name="gold_karat_value_desc">%1$s: %2$s %3$s por %4$s</string>
     <string name="gold_unit_desc">Unidade de massa</string>
+    <string name="rates_intro">Encontre uma cotação. Mantenha os seus favoritos por perto.</string>
+    <string name="rates_search_hint">Pesquisar por nome ou código da moeda</string>
+    <string name="rates_seg_crypto">Cripto · em breve</string>
+    <string name="rates_error_body">Verifique a sua ligação e tente novamente. Os seus favoritos e alertas guardados estão seguros.</string>
+    <string name="rates_no_match_body">Tente um nome de moeda, código ISO ou outra grafia.</string>
+    <string name="rates_clear_search">Limpar pesquisa</string>
+    <string name="rates_no_favourites_body">Os mercados marcados aparecem neste filtro. Faça a gestão em Conta.</string>
+    <string name="rates_show_all">Mostrar todas as cotações</string>
 </resources>

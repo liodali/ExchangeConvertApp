@@ -22,6 +22,7 @@ import dali.hamza.shared.ui.viewmodel.HomeViewModel
 import dali.hamza.shared.ui.viewmodel.HistoryViewModel
 import dali.hamza.shared.ui.viewmodel.MetalsViewModel
 import dali.hamza.shared.ui.viewmodel.RateAlertsViewModel
+import dali.hamza.shared.ui.viewmodel.RatesViewModel
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
@@ -91,6 +92,7 @@ fun sharedModule(
     factory { AccountViewModel(storage = get(), repository = get(), pushSessionManager = get()) }
     factory { HistoryViewModel(get()) }
     factory { HomeViewModel(get()) }
+    factory { RatesViewModel(get()) }
     factory { GoldViewModel(get()) }
     factory { MetalsViewModel(get()) }
     factory { RateAlertsViewModel(get(), get(), get(), get()) }

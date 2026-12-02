@@ -421,4 +421,23 @@
     <string name="metals_stale_note">Últimas cotações carregadas — falha ao atualizar</string>
     <string name="metals_usd_fallback">Sem cotação em %1$s — exibindo USD</string>
     <string name="metals_selected_desc">%1$s selecionado</string>
+    <string name="rates_intro">Encontre uma cotação. Mantenha seus favoritos por perto.</string>
+    <string name="rates_search_hint">Busque por nome ou código da moeda</string>
+    <string name="rates_seg_currencies">Moedas</string>
+    <string name="rates_seg_crypto">Cripto · em breve</string>
+    <string name="rates_filter_favourites">Favoritos</string>
+    <string name="rates_table_equals">1 %1$s EQUIVALE A</string>
+    <string name="rates_table_change">VARIAÇÃO DO DIA</string>
+    <string name="rates_metals_teaser_title">Metais preciosos</string>
+    <string name="rates_metals_teaser_desc">Ouro e prata · cotação por onça troy</string>
+    <string name="rates_disclaimer">Cotações indicativas, não preços de execução.</string>
+    <string name="rates_error_title">Não foi possível carregar as cotações</string>
+    <string name="rates_error_body">Verifique sua conexão e tente novamente. Seus favoritos e alertas salvos estão seguros.</string>
+    <string name="rates_no_match_title">Nenhum resultado para “%1$s”</string>
+    <string name="rates_no_match_body">Tente um nome de moeda, código ISO ou outra grafia.</string>
+    <string name="rates_clear_search">Limpar busca</string>
+    <string name="rates_no_favourites_title">Nenhum favorito aqui</string>
+    <string name="rates_no_favourites_body">Os mercados marcados aparecem neste filtro. Gerencie-os em Conta.</string>
+    <string name="rates_show_all">Mostrar todas as cotações</string>
+    <string name="rates_favourite_desc">%1$s é um favorito</string>
 </resources>

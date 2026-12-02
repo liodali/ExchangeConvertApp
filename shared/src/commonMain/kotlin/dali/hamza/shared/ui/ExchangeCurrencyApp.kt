@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,15 +40,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -63,6 +74,12 @@ import dali.hamza.shared.ui.components.LedgerNavRail
 import dali.hamza.shared.ui.components.LedgerRailDestination
 import dali.hamza.shared.ui.components.LedgerWindowMode
 import dali.hamza.shared.ui.components.isExpanded
+import dali.hamza.shared.ui.components.LocalNativeNavClearance
+import dali.hamza.shared.ui.components.capsuleClearance
+import dali.hamza.shared.ui.components.pageClearance
+import dali.hamza.shared.ui.navigation.NavigationChromeContext
+import dali.hamza.shared.ui.navigation.PrimaryDestination
+import dali.hamza.shared.ui.navigation.PrimaryNavigation
 import dali.hamza.shared.ui.screens.AccountScreen
 import dali.hamza.shared.ui.screens.AboutScreen
 import dali.hamza.shared.ui.screens.ChatwootScreen
@@ -79,8 +96,10 @@ import dali.hamza.shared.ui.screens.SupportScreen
 import dali.hamza.shared.ui.screens.ConverterCurrencyScreen
 import dali.hamza.shared.ui.screens.HomeScreen
 import dali.hamza.shared.ui.screens.OnboardingScreen
+import dali.hamza.shared.ui.screens.RatesScreen
 import dali.hamza.shared.ui.viewmodel.HomeViewModel
 import dali.hamza.shared.ui.viewmodel.RateAlertsViewModel
+import dali.hamza.shared.ui.viewmodel.RatesViewModel
 import dali.hamza.shared.ui.theme.ExchangeCurrencyAppTheme
 import dali.hamza.shared.ui.theme.LedgerAppearance
 import dali.hamza.shared.ui.theme.LedgerColorPalette
@@ -101,8 +120,10 @@ import dali.hamza.shared.ui.viewmodel.HistoryViewModel
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
 import org.koin.mp.KoinPlatform
 
-/** Maps any route onto the rail's five destinations (tablet shell). */private fun railForRoute(route: String?): LedgerRailDestination = when (route) {
-    Routes.CONVERTER, Routes.FULL_CONVERTER -> LedgerRailDestination.RATES
+/** Maps any route onto the rail's destinations (tablet shell). */
+private fun railForRoute(route: String?): LedgerRailDestination = when (route) {
+    Routes.RATES, Routes.METALS -> LedgerRailDestination.RATES
+    Routes.CONVERTER, Routes.FULL_CONVERTER -> LedgerRailDestination.CONVERT
     Routes.HISTORY -> LedgerRailDestination.HISTORY
     Routes.ACCOUNT -> LedgerRailDestination.ACCOUNT
     Routes.SUPPORT, Routes.FAQ, Routes.CONTACT, Routes.FEEDBACK, Routes.CHAT,
@@ -163,10 +184,15 @@ fun ExchangeCurrencyApp(
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backStackEntry?.destination?.route
-        // Keep compact navigation available on the support hub so users can
-        // move directly to Account without backing out of Support first.
-        val showCompactNavigation =
-            currentRoute in Routes.topLevel || currentRoute == Routes.SUPPORT
+        // Root switch (Option C): never stacks a duplicate root, and every
+        // root keeps its own state and scroll position across switches.
+        val selectRoot: (PrimaryDestination) -> Unit = { destination ->
+            navController.navigate(destination.route) {
+                popUpTo(Routes.HOME) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
         // one-shot → reactive: deep links work on cold start AND when the
         // app is already composed (iOS onOpenURL on a warm app)
         var historyPairOverride by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -194,7 +220,7 @@ fun ExchangeCurrencyApp(
                     }
                 }
                 if (link.route != "home") {
-                    runCatching { navController.navigate(link.route) }
+                    runCatching { navController.navigateDeepLink(link.route) }
                 }
                 DeepLinkNav.clear()
             }
@@ -210,6 +236,13 @@ fun ExchangeCurrencyApp(
                 KoinPlatform.getKoin()?.get<IRepository>()
                     ?: error("initSharedKoin() must run before ExchangeCurrencyApp()")
             )
+        }
+        val ratesViewModel = remember {
+            KoinPlatform.getKoin()?.get<RatesViewModel>()
+                ?: RatesViewModel(
+                    KoinPlatform.getKoin()?.get<IRepository>()
+                        ?: error("initSharedKoin() must run before ExchangeCurrencyApp()")
+                )
         }
 
         // ---- biometric app lock (guest & sovereign; off by default) --------
@@ -238,6 +271,14 @@ fun ExchangeCurrencyApp(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                 )),
         ) {
+            // Everything the biometric lock can cover. While it is covered it
+            // leaves accessibility entirely — the lock is the only thing
+            // assistive technology sees.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (locked) Modifier.clearAndSetSemantics { } else Modifier),
+            ) {
         if (!onboarded) {
             OnboardingScreen(
                 currencies = sharedState.currencies,
@@ -286,33 +327,17 @@ fun ExchangeCurrencyApp(
             }
         }
         val appNavHost: @Composable (Modifier, LedgerWindowMode) -> Unit = { navModifier, mode ->
+            // Root ⇄ root switches are restrained fades; pushed routes keep the
+            // iOS-style push/pop slide (`root` / `pushed` below). Each
+            // destination paints its own canvas backdrop (see PageCanvas), so a
+            // page always carries its background with it — the disposed page's
+            // background can never drop out mid-slide (the original iOS bug).
             NavHost(
                 navController = navController,
                 startDestination = Routes.HOME,
                 modifier = navModifier,
-                // NATIVE iOS-style slide transitions:
-                // push  → new page slides in from the right edge (full width)
-                // back  → disposed page slides out to the right edge and FADES
-                //         while sliding; the previous page slides in from the
-                //         left third beneath it.
-                // Each destination paints its own canvas backdrop
-                // (see PageCanvas below), so a page always carries its
-                // background with it — the disposed page's background can
-                // never drop out mid-slide (the original iOS bug).
-                enterTransition = {
-                    slideInHorizontally(tween(350)) { it } + fadeIn(tween(350))
-                },
-                exitTransition = {
-                    slideOutHorizontally(tween(350)) { -it / 3 } + fadeOut(tween(350))
-                },
-                popEnterTransition = {
-                    slideInHorizontally(tween(350)) { -it / 3 } + fadeIn(tween(350))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(tween(350)) { it } + fadeOut(tween(350))
-                },
             ) {
-                composable(Routes.HOME) {
+                root(Routes.HOME) {
                     PageCanvas {
                     HomeScreen(
                         viewModel = viewModel,
@@ -325,7 +350,7 @@ fun ExchangeCurrencyApp(
                                         ?: error("initSharedKoin() must run first")
                                 )
                         },
-                        onOpenConverter = { navController.navigate(Routes.CONVERTER) },
+                        onOpenConverter = { selectRoot(PrimaryDestination.CONVERT) },
                         // Gold section CTA: prefill XAU → display fiat with
                         // 1 of the unit picked on the card — the converter
                         // receives the same unit on its amount chip, so the
@@ -339,18 +364,13 @@ fun ExchangeCurrencyApp(
                                 ?.let(viewModel::selectToCurrency)
                             viewModel.selectFromUnit(unit)
                             viewModel.onAmountChange("1")
-                            navController.navigate(Routes.CONVERTER) {
-                                popUpTo(Routes.HOME) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            selectRoot(PrimaryDestination.CONVERT)
                         },
+                        // History is a pushed route under Option C; opened
+                        // directly it shows the app pair again
                         onOpenHistory = {
-                            navController.navigate(Routes.HISTORY) {
-                                popUpTo(Routes.HOME) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            historyPairOverride = null
+                            navController.navigate(Routes.HISTORY)
                         },
                         onOpenRateAlerts = { navController.navigate(Routes.RATE_ALERTS) },
                         onOpenMetal = { metal ->
@@ -362,7 +382,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.HISTORY) {
+                pushed(Routes.HISTORY) {
                     PageCanvas {
                     HistoryScreen(
                         sharedViewModel = viewModel,
@@ -370,10 +390,11 @@ fun ExchangeCurrencyApp(
                         chartStyle = chartStyle,
                         pairOverride = historyPairOverride,
                         isExpanded = mode.isExpanded,
+                        onBack = { navController.popBackStack() },
                     )
                     }
                 }
-                composable(Routes.ACCOUNT) {
+                root(Routes.ACCOUNT) {
                     PageCanvas {
                     AccountScreen(
                         viewModel = accountViewModel,
@@ -399,7 +420,25 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.CONVERTER) {
+                root(Routes.RATES) {
+                    PageCanvas {
+                    RatesScreen(
+                        viewModel = ratesViewModel,
+                        currencies = sharedState.currencies,
+                        favourites = marketPreferences,
+                        username = sharedState.username,
+                        initialBase = sharedState.marketBase.takeIf { it.isNotEmpty() },
+                        // A row opens that pair's price history. Browsing never
+                        // records a conversion and never touches the converter pair.
+                        onOpenPair = { base, quote ->
+                            historyPairOverride = base to quote
+                            navController.navigate(Routes.HISTORY)
+                        },
+                        onOpenMetals = { navController.navigate(Routes.METALS) },
+                    )
+                    }
+                }
+                root(Routes.CONVERTER) {
                     PageCanvas {
                     ConverterCurrencyScreen(
                         viewModel = viewModel,
@@ -408,13 +447,14 @@ fun ExchangeCurrencyApp(
                             KoinPlatform.getKoin()?.get<HistoryViewModel>() ?: historyViewModel
                         },
                         chartStyle = chartStyle,
-                        onBack = { navController.popBackStack() },
+                        // a root: the bar navigates, system back still leaves it
+                        onBack = null,
                         onOpenFullConverter = { navController.navigate(Routes.FULL_CONVERTER) },
                         isExpanded = mode.isExpanded,
                     )
                     }
                 }
-                composable(Routes.FULL_CONVERTER) {
+                pushed(Routes.FULL_CONVERTER) {
                     PageCanvas {
                     FullConverterScreen(
                         viewModel = viewModel,
@@ -422,7 +462,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.RATE_ALERTS) {
+                pushed(Routes.RATE_ALERTS) {
                     PageCanvas {
                     RateAlertsScreen(
                         viewModel = remember {
@@ -435,7 +475,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.METALS) {
+                pushed(Routes.METALS) {
                     PageCanvas {
                     MetalsScreen(
                         // display fiat = the stored market base, same rule as
@@ -452,18 +492,14 @@ fun ExchangeCurrencyApp(
                                 ?.let(viewModel::selectToCurrency)
                             viewModel.selectFromUnit(dali.hamza.shared.common.MetalPricing.GoldUnit.TROY_OUNCE)
                             viewModel.onAmountChange("1")
-                            navController.navigate(Routes.CONVERTER) {
-                                popUpTo(Routes.HOME) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                            selectRoot(PrimaryDestination.CONVERT)
                         },
                         onBack = { navController.popBackStack() },
                         initialMetal = MetalRouteHolder.consumePendingMetalCode(),
                     )
                     }
                 }
-                composable(Routes.WIDGETS) {
+                pushed(Routes.WIDGETS) {
                     PageCanvas {
                     WidgetsScreen(
                         viewModel = remember {
@@ -484,7 +520,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.FAQ) {
+                pushed(Routes.FAQ) {
                     PageCanvas {
                     FaqScreen(
                         onBack = { navController.popBackStack() },
@@ -492,7 +528,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.SUPPORT) {
+                pushed(Routes.SUPPORT) {
                     PageCanvas {
                     SupportScreen(
                         onBack = if (mode == LedgerWindowMode.COMPACT) {
@@ -511,7 +547,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.TERMS) {
+                pushed(Routes.TERMS) {
                     PageCanvas {
                     LegalScreen(
                         title = stringResource(Res.string.legal_terms),
@@ -520,7 +556,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.PRIVACY) {
+                pushed(Routes.PRIVACY) {
                     PageCanvas {
                     LegalScreen(
                         title = stringResource(Res.string.legal_privacy),
@@ -529,7 +565,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.ABOUT) {
+                pushed(Routes.ABOUT) {
                     PageCanvas {
                     AboutScreen(
                         onOpenTerms = { navController.navigate(Routes.TERMS) },
@@ -538,7 +574,7 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.CHAT) {
+                pushed(Routes.CHAT) {
                     PageCanvas {
                     ChatwootScreen(
                         onBack = { navController.popBackStack() },
@@ -546,12 +582,12 @@ fun ExchangeCurrencyApp(
                     )
                     }
                 }
-                composable(Routes.CONTACT) {
+                pushed(Routes.CONTACT) {
                     PageCanvas {
                     ContactSupportScreen(onBack = { navController.popBackStack() })
                     }
                 }
-                composable(Routes.FEEDBACK) {
+                pushed(Routes.FEEDBACK) {
                     PageCanvas {
                     FeedbackScreen(onBack = { navController.popBackStack() })
                     }
@@ -560,63 +596,66 @@ fun ExchangeCurrencyApp(
         }
 
         // ---- adaptive shell (plans/tablet-ui.md) ---------------------------
-        // COMPACT (phones, folded duos): bottom navigation, exactly as before.
-        // MEDIUM/EXPANDED (tablets, iPad, unfolded): the design's 72dp rail.
+        // COMPACT (phones, folded duos): the four-root bottom bar. MEDIUM/
+        // EXPANDED (tablets, iPad, unfolded): the rail — the same roots plus
+        // History and Support, one tap away on wide screens.
         val navigateRail: (LedgerRailDestination) -> Unit = { destination ->
             when (destination) {
-                LedgerRailDestination.OVERVIEW -> navController.navigate(Routes.HOME) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-                LedgerRailDestination.RATES -> navController.navigate(Routes.CONVERTER) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                LedgerRailDestination.OVERVIEW -> selectRoot(PrimaryDestination.HOME)
+                LedgerRailDestination.RATES -> selectRoot(PrimaryDestination.RATES)
+                LedgerRailDestination.CONVERT -> selectRoot(PrimaryDestination.CONVERT)
                 LedgerRailDestination.HISTORY -> {
-                    // History tab = the app pair again (widget deep-link
+                    // History = the app pair again (widget deep-link
                     // override only rides the pushed nav)
                     historyPairOverride = null
-                    navController.navigate(Routes.HISTORY) {
-                        popUpTo(Routes.HOME) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navController.navigate(Routes.HISTORY) { launchSingleTop = true }
                 }
-                LedgerRailDestination.ACCOUNT -> navController.navigate(Routes.ACCOUNT) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-                LedgerRailDestination.SUPPORT -> navController.navigate(Routes.SUPPORT) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                LedgerRailDestination.ACCOUNT -> selectRoot(PrimaryDestination.ACCOUNT)
+                LedgerRailDestination.SUPPORT ->
+                    navController.navigate(Routes.SUPPORT) { launchSingleTop = true }
             }
         }
 
         val navigateCompact: (LedgerDestination) -> Unit = { destination ->
-            val returnsToAccount = destination == LedgerDestination.ACCOUNT &&
-                currentRoute == Routes.SUPPORT &&
-                navController.previousBackStackEntry?.destination?.route == Routes.ACCOUNT
-            if (returnsToAccount) {
-                navController.popBackStack()
-            } else {
-                if (destination == LedgerDestination.HISTORY) historyPairOverride = null
-                navController.navigate(routeFor(destination)) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
+            PrimaryDestination.entries.firstOrNull { it.route == destination.route }
+                ?.let(selectRoot)
         }
 
         // platform split, parameterized by window mode so both the bottom
         // bar path and the rail path share it
         val appShell: @Composable (LedgerWindowMode) -> Unit = { mode ->
+            // Option C chrome policy — the shared contract decides. The compact
+            // bar exists only on the four roots: never during onboarding, the
+            // biometric lock or keyboard entry, never on pushed routes; wider
+            // windows use the rail instead.
+            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val navState = PrimaryNavigation.resolve(
+                route = currentRoute,
+                context = NavigationChromeContext(
+                    isOnboarded = onboarded,
+                    isLocked = locked,
+                    useRail = mode != LedgerWindowMode.COMPACT,
+                    isKeyboardVisible = imeVisible,
+                ),
+            )
+            val showCompactNavigation =
+                mode == LedgerWindowMode.COMPACT && navState.isBottomBarVisible
+            val selected = PrimaryNavigation.destination(currentRoute)
+                ?.let { primary -> LedgerDestination.entries.firstOrNull { it.route == primary.route } }
+            val isRootRoute = selected?.route == currentRoute
         if (isIos()) {
+            // iOS owns its content clearance in ONE place: roots keep room for
+            // the floating capsule (also while it is transiently hidden, so
+            // content does not jump); pushed pages and the rail shell only
+            // clear the gesture inset. Android's Scaffold pads mechanically.
+            val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues()
+                .calculateBottomPadding()
+            val navClearance = if (mode == LedgerWindowMode.COMPACT && isRootRoute) {
+                capsuleClearance(navigationBarBottom)
+            } else {
+                pageClearance(navigationBarBottom)
+            }
+            CompositionLocalProvider(LocalNativeNavClearance provides navClearance) {
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -629,14 +668,15 @@ fun ExchangeCurrencyApp(
                 appNavHost(Modifier.fillMaxSize().then(keyboardSink), mode)
 
                 // floating liquid-glass nav — on top of the scrolling content
-                // (compact windows only; tablets use the design rail)
-                if (mode == LedgerWindowMode.COMPACT && showCompactNavigation) {
+                // (compact roots only; tablets use the design rail)
+                if (showCompactNavigation) {
                     LedgerBottomNav(
-                        currentDestination = destinationForRoute(currentRoute),
+                        currentDestination = selected ?: LedgerDestination.HOME,
                         onSelectDestination = navigateCompact,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
+            }
             }
         } else {
             Scaffold(
@@ -649,9 +689,9 @@ fun ExchangeCurrencyApp(
                     .then(sinkModifier)
                     .blur(if (locked) 20.dp else 0.dp),
                 bottomBar = {
-                    if (mode == LedgerWindowMode.COMPACT && showCompactNavigation) {
+                    if (showCompactNavigation) {
                         LedgerBottomNav(
-                            currentDestination = destinationForRoute(currentRoute),
+                            currentDestination = selected ?: LedgerDestination.HOME,
                             onSelectDestination = navigateCompact,
                         )
                     }
@@ -695,6 +735,7 @@ fun ExchangeCurrencyApp(
             }
         }
         }
+            }
 
             if (locked) {
                 LockScreen(
@@ -716,16 +757,63 @@ fun ExchangeCurrencyApp(
     }
 }
 
-private fun routeFor(destination: LedgerDestination): String = when (destination) {
-    LedgerDestination.HOME -> Routes.HOME
-    LedgerDestination.HISTORY -> Routes.HISTORY
-    LedgerDestination.ACCOUNT -> Routes.ACCOUNT
-}
+private val ROOT_ROUTES: Set<String> = PrimaryDestination.entries.map { it.route }.toSet()
 
-private fun destinationForRoute(route: String?): LedgerDestination = when (route) {
-    Routes.HISTORY -> LedgerDestination.HISTORY
-    Routes.ACCOUNT, Routes.SUPPORT -> LedgerDestination.ACCOUNT
-    else -> LedgerDestination.HOME
+private fun isRoot(route: String?): Boolean = route in ROOT_ROUTES
+
+// Root ⇄ root switches are restrained fades; pushed routes keep the iOS-style
+// push/pop slide (the `isRoot` checks read the transition's target/initial entry).
+private fun NavGraphBuilder.root(
+    route: String,
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) = composable(
+    route = route,
+    enterTransition = { fadeIn(tween(180)) },
+    exitTransition = {
+        if (isRoot(targetState.destination.route)) {
+            fadeOut(tween(120))
+        } else {
+            slideOutHorizontally(tween(350)) { -it / 3 } + fadeOut(tween(350))
+        }
+    },
+    popEnterTransition = {
+        if (isRoot(initialState.destination.route)) {
+            fadeIn(tween(180))
+        } else {
+            slideInHorizontally(tween(350)) { -it / 3 } + fadeIn(tween(350))
+        }
+    },
+    popExitTransition = { fadeOut(tween(120)) },
+    content = content,
+)
+
+private fun NavGraphBuilder.pushed(
+    route: String,
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) = composable(
+    route = route,
+    enterTransition = { slideInHorizontally(tween(350)) { it } + fadeIn(tween(350)) },
+    exitTransition = { slideOutHorizontally(tween(350)) { -it / 3 } + fadeOut(tween(350)) },
+    popEnterTransition = { slideInHorizontally(tween(350)) { -it / 3 } + fadeIn(tween(350)) },
+    popExitTransition = { slideOutHorizontally(tween(350)) { it } + fadeOut(tween(350)) },
+    content = content,
+)
+
+/**
+ * Deep links keep their existing routes. A link to a ROOT switches roots —
+ * no duplicate stacking, state restored — exactly like a bar tap; anything
+ * else pushes on top of where the user is, as before.
+ */
+private fun NavHostController.navigateDeepLink(route: String) {
+    if (isRoot(route)) {
+        navigate(route) {
+            popUpTo(Routes.HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    } else {
+        navigate(route)
+    }
 }
 
 
@@ -744,13 +832,17 @@ private fun LockScreen(
     LaunchedEffect(Unit) {
         if (canPrompt) onPrompt()
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LedgerColors.Scrim.copy(alpha = 0.94f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        // A real barrier, not just a dimmed backdrop: every pointer event
+        // that reaches the scrim is consumed, so nothing underneath reacts to
+        // touches meant for the lock. The unlock controls are siblings drawn
+        // above it and stay fully interactive; the covered app itself left
+        // accessibility at the shell level (see `clearAndSetSemantics` above).
+        TouchBlocker(color = LedgerColors.Scrim.copy(alpha = 0.94f))
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             LedgerLogoMark(size = 72.dp)
             Text(
                 modifier = Modifier.padding(top = 24.dp),
@@ -780,6 +872,25 @@ private fun LockScreen(
             )
         }
     }
+}
+
+/** Full-size scrim that swallows every touch reaching it. */
+@Composable
+private fun TouchBlocker(color: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(color)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                        if (event.changes.none { it.pressed }) break
+                    }
+                }
+            },
+    )
 }
 
 /**
