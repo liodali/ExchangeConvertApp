@@ -2,34 +2,35 @@
 
 ## Status
 
-The shared navigation **contract and unit tests are implemented**, and the
-native iOS Liquid Glass spike has been run against it in an isolated DEBUG
-sandbox (14 / 14 acceptance tests on the iOS 26.5 simulator). It is not yet
-wired to the production shell. There is no visual change in production: the
-live compact UI remains Home / History / Account, and the current Android/iOS
-bar renderers are unchanged.
+The shared navigation **contract is wired into the production shell**
+(Dec 2026): the live app on both platforms has the four roots
+Home / Rates / Convert / Account, History is pushed, bar visibility comes
+from `PrimaryNavigation.resolve()`, and the core screens follow the Option C
+design (`agents.md` §6 and §14 have the detail). The native iOS Liquid Glass
+bar is still DEBUG-sandbox-only — production iOS renders the Compose
+four-item capsule until that cutover.
 
 The spike's results, the bridge contract and the hosting decision are in
 [`ios-liquid-glass-poc.md`](ios-liquid-glass-poc.md). It passes 14 / 14 on the iOS 26.5 simulator, on an iOS 18.5 simulator (the
 pre-26 material fallback) and on an iPhone 12 mini with iOS 27.2.1. Still
 open from it: runtimes below 18.5, the real Face ID / Reduce Transparency
 settings and performance measurement.
-Screen styling, favourites migration and alert policy changes remain separate
-work.
+Core screen styling landed with the shell; favourites migration and alert
+policy changes remain separate work.
 
 ## Files
 
-- `shared/src/commonMain/kotlin/dali/hamza/shared/ui/Routes.kt`: route IDs extracted from `ExchangeCurrencyApp.kt` without changing their package, object name or existing values. `rates` is reserved but not yet registered in the live NavHost.
+- `shared/src/commonMain/kotlin/dali/hamza/shared/ui/Routes.kt`: route IDs extracted from `ExchangeCurrencyApp.kt` without changing their package, object name or existing values. `rates` is registered as a root (`RatesScreen`).
 - `shared/src/commonMain/kotlin/dali/hamza/shared/ui/navigation/PrimaryNavigation.kt`: platform-independent Option C destination, ownership and bottom-bar visibility policy.
 - `shared/src/commonTest/kotlin/dali/hamza/shared/ui/navigation/PrimaryNavigationTest.kt`: 19 policy tests, including all 32 combinations of host visibility flags on each root and pushed route.
-- `shared/src/commonTest/kotlin/dali/hamza/shared/ui/navigation/RoutesCompatibilityTest.kt`: 3 compatibility guards for route IDs, route ownership coverage and the deliberately unchanged live shell.
+- `shared/src/commonTest/kotlin/dali/hamza/shared/ui/navigation/RoutesCompatibilityTest.kt`: 3 compatibility guards for route IDs, route ownership coverage and the cutover (`Routes.topLevel` is exactly the Option C four).
 
 ## Primary destinations
 
 | Order | Destination | Stable route ID | Option C presentation |
 | --- | --- | --- | --- |
 | 1 | Home | `home` | Root |
-| 2 | Rates | `rates` | Root; screen/registration still to be implemented |
+| 2 | Rates | `rates` | Root; `RatesScreen` |
 | 3 | Convert | `converter` | Root; existing route retained |
 | 4 | Account | `account` | Root |
 
@@ -48,7 +49,7 @@ Persist/bridge route strings, not enum ordinals. The shared back stack will rema
 
 A pushed entry can retain its actual parent destination through `owningDestination`. For example, History from Account belongs to Account, whereas a cold History entry defaults to Home. This value must come from the entry's parent graph/origin, **not a mutable global last-tapped tab**. A root always owns itself regardless of a supplied old owner.
 
-All pushed routes hide the compact bottom bar under Option C, including Support. The legacy Support-bar exception remains unchanged in the current app until the cutover.
+All pushed routes hide the compact bottom bar under Option C, including Support (the legacy Support-bar exception was removed at the cutover).
 
 ## Visibility policy
 
@@ -87,6 +88,8 @@ No dependency/build-setting, preference-storage, repository, conversion, notific
 
 ## Remaining integration gates
 
+- Done at the cutover: the real Rates root, the four-destination compact bar and rail mapping (rail Rates opens Rates, a Convert entry was added), and centralised iOS bottom clearance (`LocalNativeNavClearance` from the shell). Deep links to a root switch roots like a bar tap.
+- Still open: parent ownership from the real back stack (`owningDestination` is not tracked yet — pushed entries use their default owner), Android device validation of the new shell (gesture / three-button insets, TalkBack, large font), and the native iOS bar cutover into production.
 - Baseline screenshots and full-size Android Option C design companions remain pending; the broader Phase 0 checklist is not claimed complete.
 - Prove native glass over the single Compose host: **done on the iOS 26.5 simulator** (see [`ios-liquid-glass-poc.md`](ios-liquid-glass-poc.md)) — safe-area ownership, touch routing, theme changes, keyboard, modal, lock/onboarding suppression and accessibility fallbacks. Done on the simulator, on an iPhone 12 mini (iOS 27.2.1) and on an iOS 18.5 simulator (the pre-26 material fallback). Still open: runtimes below 18.5, the real Face ID / Reduce Transparency settings, and performance measurement.
 - Add the real Rates route and switch both compact renderers to four destinations together. Deliberately update the legacy-shell compatibility guard at that cutover.
