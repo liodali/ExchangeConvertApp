@@ -13,10 +13,11 @@ struct ComposeViewControllerProvider: UIViewControllerRepresentable {
             serverURL: ExchangeSecrets.apiHost,
         )
         // Compose's first frame can take several seconds in Debug builds —
-        // paint the Sovereign canvas (#0E0E0E) from the very first UIKit
-        // frame so the window never flashes white while Compose warms up.
+        // paint the Sovereign canvas (Option C slate #121A1D) from the very
+        // first UIKit frame so the window never flashes the old black or white
+        // while Compose warms up.
         controller.view.backgroundColor = UIColor(
-            red: 0x0E / 255.0, green: 0x0E / 255.0, blue: 0x0E / 255.0, alpha: 1
+            red: 0x12 / 255.0, green: 0x1A / 255.0, blue: 0x1D / 255.0, alpha: 1
         )
         return controller
     }

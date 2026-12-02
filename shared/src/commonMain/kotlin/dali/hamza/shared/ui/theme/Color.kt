@@ -144,23 +144,35 @@ private fun darkPalette(
     glassEdge = Color.White.copy(alpha = 0.25f),
 )
 
-/** Sovereign dark — the original design palette (v1 token set). */
+/**
+ * Sovereign ("Dinarly") dark — Option C's slate/mint hierarchy
+ * (`C — Focused · Complete flows`): slate canvas and surfaces, warm-white
+ * text, a light-mint accent with a dark on-accent, slate hairlines.
+ */
 val SovereignDarkPalette = darkPalette(
-    background = 0xFF0E0E0E,
-    surfaceDeep = 0xFF131313,
-    elevated = 0xFF1C1B1B,
-    raised = 0xFF201F1F,
-    card = 0xFF2A2A2A,
-    cardAlt = 0xFF353534,
-    cardHigh = 0xFF393939,
-    text = Color(0xFFE5E2E1),
-    secondary = Color(0xFFC5C6CD),
-    muted = Color(0xFF8F9097),
-    border = 0xFF44474D,
-    accent = Color(0xFF4EDEA3),
-    accentSoft = Color(0x334EDEA3),
-    info = Color(0xFFB9C7E4),
-    negative = Color(0xFFFFB4AB),
+    background = 0xFF121A1D,
+    surfaceDeep = 0xFF172024,
+    elevated = 0xFF212D31,
+    raised = 0xFF263338,
+    card = 0xFF1C272B,
+    cardAlt = 0xFF263338,
+    cardHigh = 0xFF2B393E,
+    text = Color(0xFFF1F4EF),
+    secondary = Color(0xFFCBD5D3),
+    muted = Color(0xFFA2B2B5),
+    border = 0xFF35454A,
+    accent = Color(0xFFB8F0D0),
+    accentSoft = Color(0xFF2A4038),
+    // The slate hierarchy has no "info blue": the legacy blue role (filled
+    // CTAs, icon and link tints) resolves to the accent, so a filled button
+    // is the design's mint CTA carrying the dark on-accent text.
+    info = Color(0xFFB8F0D0),
+    negative = Color(0xFFF1A396),
+    gold = Color(0xFFE3CA92),
+).copy(
+    // on-accent text, and the deep panels that used to be navy
+    navyPanel = Color(0xFF121A1D),
+    navyDeep = Color(0xFF0C1518),
 )
 
 /** Summer — warm dark (design `theme-summer-*` variables). */
@@ -240,14 +252,16 @@ val SovereignLightPalette = LedgerPalette(
     steel = Color(0xFFDDE5DD),
     green = Color(0xFF167A55),
     gold = Color(0xFF8A6A12),
-    blue = Color(0xFF4C6E9E),
-    blueSoft = Color(0xFFD6E3FF),
+    // no info-blue in the Sovereign light hierarchy either (see dark): the
+    // filled CTA is the deep-green accent with light text
+    blue = Color(0xFF167A55),
+    blueSoft = Color(0xFFDDF2E5),
     error = Color(0xFFB74740),
     scrim = Color(0xFF0F172A),
     greenGlow = Color(0xFFDDF2E5),
     greenSoft = Color(0x33167A55),
     goldGlow = Color(0x128A6A12),
-    blueGlow = Color(0x124C6E9E),
+    blueGlow = Color(0x12167A55),
     surfaceBlur = Color(0xFFFAFBF8).copy(alpha = 0.70f),
     gridLine = Color(0xFF18231D).copy(alpha = 0.10f),
     borderSoft = Color(0xFF18231D).copy(alpha = 0.10f),

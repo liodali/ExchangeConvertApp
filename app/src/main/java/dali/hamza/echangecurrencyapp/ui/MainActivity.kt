@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
             darkTheme = dark
             window.setBackgroundDrawable(
                 android.graphics.drawable.ColorDrawable(
-                    if (dark) android.graphics.Color.parseColor("#0E0E0E")
+                    if (dark) android.graphics.Color.parseColor("#121A1D")
                     else android.graphics.Color.parseColor("#F5F7F2")
                 )
             )

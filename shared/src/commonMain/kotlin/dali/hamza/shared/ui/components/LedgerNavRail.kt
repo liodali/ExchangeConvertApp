@@ -117,7 +117,9 @@ fun LedgerNavRail(
                 text = "D",
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = LedgerColors.TextOnColor,
+                // on-accent: dark on the mint tile in dark mode, light on the
+                // deep-green tile in light mode
+                color = LedgerColors.Canvas,
             )
         }
 
