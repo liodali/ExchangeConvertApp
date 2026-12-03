@@ -399,26 +399,30 @@ fun AccountScreen(
                     Spacer(Modifier.height(20.dp))
                     AppearanceLabel(stringResource(Res.string.acct_palette_section))
                     Spacer(Modifier.height(8.dp))
-                    // live previews: each card is painted in that palette's
-                    // real dark tokens (canvas, card, accent), not a swatch list
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        maxItemsInEachRow = 2,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        LedgerColorPalette.entries.forEach { palette ->
-                            val selected = viewModel.colorPalette == palette
-                            PalettePreview(
-                                palette = palette,
-                                preview = resolvePalette(LedgerThemeMode.DARK, palette, systemDark = true),
-                                selected = selected,
-                                onClick = {
-                                    viewModel.updateColorPalette(palette)
-                                    onColorPaletteChanged(palette)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
+                    // 2×2 grid of live previews: each card is painted in that
+                    // palette's real dark tokens (canvas, card, accent). Plain
+                    // rows ON PURPOSE — the same cards inside a nested FlowRow
+                    // with weighted children made the Kotlin/Native Release
+                    // link ~16× slower (2h15m instead of 8m) for identical
+                    // output; see agents.md before changing this layout.
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LedgerColorPalette.entries.chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { palette ->
+                                    PalettePreview(
+                                        palette = palette,
+                                        preview = resolvePalette(LedgerThemeMode.DARK, palette, systemDark = true),
+                                        selected = viewModel.colorPalette == palette,
+                                        onClick = {
+                                            viewModel.updateColorPalette(palette)
+                                            onColorPaletteChanged(palette)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                // four palettes today; a lone last card stays half width
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                     Spacer(Modifier.height(20.dp))
