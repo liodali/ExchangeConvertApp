@@ -1100,19 +1100,28 @@ private fun WatchlistRow(
                     color = LedgerColors.Green,
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
+            // line 1: the pair, never wrapped; line 2: the 7-day change.
+            // A third line (the currency name) and the wide delta chip made
+            // this row wrap to three lines on a 375 pt phone.
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${card.quote} / $base",
+                    text = "${card.quote}/$base",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = LedgerColors.TextPrimary,
-                )
-                Text(
-                    text = shortCurrencyName(card.quote),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LedgerColors.TextMuted,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                )
+                val delta = card.deltaPercent
+                Text(
+                    text = if (delta == null) "—" else signedChange(delta),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = when {
+                        delta == null -> LedgerColors.TextMuted
+                        delta < 0 -> LedgerColors.Error
+                        else -> LedgerColors.Green
+                    },
+                    maxLines = 1,
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -1123,14 +1132,10 @@ private fun WatchlistRow(
                     fontFamily = LedgerNumeric,
                 ),
                 color = LedgerColors.TextPrimary,
+                maxLines = 1,
+                softWrap = false,
             )
-            Spacer(Modifier.width(10.dp))
-            val delta = card.deltaPercent
-            if (delta == null) {
-                Text(text = "—", style = MaterialTheme.typography.labelSmall, color = LedgerColors.TextMuted)
-            } else {
-                DeltaChip(percent = delta)
-            }
+            Spacer(Modifier.width(8.dp))
             Spacer(Modifier.width(6.dp))
             AlertBell(pair = card.quote, hasAlert = hasAlert, onAlert = onAlert)
         }
@@ -1385,6 +1390,14 @@ internal fun shortCurrencyName(code: String): String = when (code) {
     "MXN" -> "Peso"
     else -> CurrenciesCatalog.byCode(code)?.fullCountryName ?: code
 }
+
+/** Signed 7-day change for a watchlist row ("+1.108%" / "−0.420%"). */
+private fun signedChange(percent: Double): String =
+    if (percent >= 0) {
+        "+" + formatLedgerNumber(percent) + "%"
+    } else {
+        "\u2212" + formatLedgerNumber(kotlin.math.abs(percent)) + "%"
+    }
 
 /** KMP-safe 10^n for small integer exponents. */
 private fun pow10(exponent: Int): Double {
