@@ -29,7 +29,10 @@ second navigation stack, no per-tab controllers, no UIKit material host.
   haptic tick per crossing and RTL-mirrored band math. The selection lens
   travels with the finger for the whole slide (no animation while tracking,
   so it never trails the touch) and springs onto the confirmed destination
-  when the finger lifts. A quick flick across
+  when the finger lifts. With a pointer — a trackpad on iPad, the mouse in
+  the Simulator — the same lens follows the pointer as it hovers the capsule
+  (easing toward it) and springs back onto the selected item when the pointer
+  leaves; a touch never triggers it. A quick flick across
   one boundary is the degenerate case, and a claimed-but-unproductive touch
   is delivered as the tap it meant to be (finding 14).
 - The capsule is the **only** glass layer. The selected lens is a translucent

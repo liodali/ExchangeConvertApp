@@ -11,14 +11,22 @@ import SwiftUI
 /// Spike finding: the capsule is the ONLY glass layer. A tinted glass lens
 /// nested inside it rendered as a flat opaque pill, so the selection lens is
 /// a translucent tint drawn beneath the items.
+/// The lens while a pointer or a slide drives it.
+struct LensTracking: Equatable {
+    /// Leading edge of the lens inside the capsule.
+    var x: CGFloat
+    /// Hover eases toward the pointer; a slide tracks the finger directly.
+    var animated: Bool
+}
+
 @available(iOS 26.0, *)
 struct LiquidGlassTabBar: View {
     let tabs: [GlassTab]
     let selectedIndex: Int
-    /// Leading edge of the lens while a slide is in progress: the lens
-    /// travels with the finger (native-feeling direct manipulation) and
-    /// springs onto `selectedIndex` again when the slide ends. `nil` = no slide.
-    var lensTrackingX: CGFloat? = nil
+    /// Where the lens is while a pointer hovers or a slide is in progress
+    /// (native-feeling direct manipulation). `nil`: the lens rests on
+    /// `selectedIndex`, and springs back onto it when tracking ends.
+    var lensTracking: LensTracking? = nil
     let lensWidth: CGFloat
     let lensHeight: CGFloat
     let tint: Color
@@ -49,17 +57,12 @@ struct LiquidGlassTabBar: View {
                 // spring here would make it trail the touch); every other
                 // move — a tab switch, the settle when the slide ends — is
                 // the design's spring.
-                let lensX = lensTrackingX
+                let lensX = lensTracking?.x
                     ?? CGFloat(selectedIndex) * (lensWidth + GlassMetrics.lensSpacing)
                 GlassSelectionLens(tint: tint)
                     .frame(width: lensWidth, height: lensHeight)
                     .offset(x: lensX)
-                    .animation(
-                        (lensTrackingX == nil && !reduceMotion)
-                            ? .spring(response: 0.4, dampingFraction: 0.8)
-                            : nil,
-                        value: lensX
-                    )
+                    .animation(reduceMotion ? nil : lensAnimation, value: lensX)
                 HStack(spacing: GlassMetrics.lensSpacing) {
                     ForEach(tabs.indices, id: \.self) { index in
                         item(index)
@@ -69,6 +72,15 @@ struct LiquidGlassTabBar: View {
             .padding(GlassMetrics.capsuleInset)
             .glassEffect(.regular.interactive(), in: Capsule())
         }
+    }
+
+    /// Hover eases the lens toward the pointer; a slide tracks it directly;
+    /// everything else (a tab switch, settling back) is the design's spring.
+    private var lensAnimation: Animation? {
+        if let tracked = lensTracking {
+            return tracked.animated ? .spring(response: 0.28, dampingFraction: 0.85) : nil
+        }
+        return .spring(response: 0.4, dampingFraction: 0.8)
     }
 
     // MARK: Apple-canonical: four fused glass lenses, the selected one tinted

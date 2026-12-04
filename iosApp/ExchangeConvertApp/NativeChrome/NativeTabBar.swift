@@ -90,8 +90,12 @@ private struct NativeTabBarContent: View {
     @State private var barWidth: CGFloat = 0
     /// Item band the current slide already requested; each band requests once.
     @State private var slideIndex: Int = -1
-    /// Lens leading edge while a slide is in progress (see slideGesture).
-    @State private var lensTrackingX: CGFloat?
+    /// Lens while a slide is in progress (see slideGesture).
+    @State private var slideTracking: LensTracking?
+    /// Lens while a pointer (trackpad, simulator mouse) hovers the capsule:
+    /// the selection lens follows the pointer, as the native tab bar's does,
+    /// and springs back onto the selected item when the pointer leaves.
+    @State private var hoverTracking: LensTracking?
     /// Where the lens and the finger were when the slide began: the lens then
     /// travels by the finger's displacement, so it never jumps at the start.
     @State private var slideOriginLeft: CGFloat = 0
@@ -148,7 +152,7 @@ private struct NativeTabBarContent: View {
                     LiquidGlassTabBar(
                         tabs: tabs,
                         selectedIndex: Self.selectedIndex(tabs, snapshot: snapshot),
-                        lensTrackingX: lensTrackingX,
+                        lensTracking: slideTracking ?? hoverTracking,
                         lensWidth: lensWidth,
                         lensHeight: lensHeight,
                         tint: tint,
@@ -184,6 +188,18 @@ private struct NativeTabBarContent: View {
         // over one boundary is the degenerate case. Taps are unaffected: the
         // gesture needs 12 pt of travel and buttons win for taps.
         .gesture(slideGesture(tabs: tabs))
+        .pointerHover { location in
+            guard let location, barWidth > 0 else {
+                hoverTracking = nil
+                return
+            }
+            var x = location.x
+            if layoutDirection == .rightToLeft { x = barWidth - x }
+            hoverTracking = LensTracking(
+                x: Self.lensLeadingEdge(pointerX: x, barWidth: barWidth, lensWidth: lensWidth),
+                animated: true
+            )
+        }
         .background(measurement)
     }
 
@@ -270,7 +286,10 @@ private struct NativeTabBarContent: View {
                     slideOriginX = min(max(startX, 0), barWidth)
                 }
                 let maxLeft = max(0, barWidth - 2 * GlassMetrics.capsuleInset - lensWidth)
-                lensTrackingX = min(max(slideOriginLeft + (x - slideOriginX), 0), maxLeft)
+                slideTracking = LensTracking(
+                    x: min(max(slideOriginLeft + (x - slideOriginX), 0), maxLeft),
+                    animated: false
+                )
                 let index = Int(x / (barWidth / CGFloat(max(1, tabs.count))))
                 guard (0..<tabs.count).contains(index), index != slideIndex else { return }
                 slideIndex = index
@@ -281,7 +300,7 @@ private struct NativeTabBarContent: View {
                 // release: the lens springs onto the confirmed selection
                 defer {
                     slideIndex = -1
-                    lensTrackingX = nil
+                    slideTracking = nil
                 }
                 guard slideIndex == -1, barWidth > 0 else { return }
                 // claimed but never crossed a band: a sloppy TAP, not a slide
@@ -310,6 +329,32 @@ private struct NativeTabBarContent: View {
 
     private static func selectedIndex(_ tabs: [GlassTab], snapshot: NativeBarSnapshot) -> Int {
         tabs.firstIndex { $0.route == snapshot.selectedRoute } ?? 0
+    }
+
+    /// Lens leading edge that centres the lens on a point of the capsule
+    /// (given in leading-based coordinates), kept inside the capsule.
+    private static func lensLeadingEdge(pointerX: CGFloat, barWidth: CGFloat, lensWidth: CGFloat) -> CGFloat {
+        let maxLeft = max(0, barWidth - 2 * GlassMetrics.capsuleInset - lensWidth)
+        return min(max(pointerX - GlassMetrics.capsuleInset - lensWidth / 2, 0), maxLeft)
+    }
+}
+
+private extension View {
+    /// Continuous pointer hover (trackpad, simulator mouse). Needs iOS 16;
+    /// a no-op on iOS 15, and a touch never fires it.
+    @ViewBuilder
+    func pointerHover(_ handler: @escaping (CGPoint?) -> Void) -> some View {
+        if #available(iOS 16.0, *) {
+            onContinuousHover { phase in
+                switch phase {
+                case .active(let location): handler(location)
+                case .ended: handler(nil)
+                @unknown default: handler(nil)
+                }
+            }
+        } else {
+            self
+        }
     }
 }
 
