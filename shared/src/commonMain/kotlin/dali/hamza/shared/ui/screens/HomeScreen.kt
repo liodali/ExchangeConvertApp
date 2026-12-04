@@ -43,6 +43,7 @@ import dali.hamza.shared.ui.icons.outlined.CurrencyExchange
 import dali.hamza.shared.ui.icons.outlined.History
 import dali.hamza.shared.ui.icons.outlined.NotificationsActive
 import dali.hamza.shared.ui.icons.outlined.NotificationsNone
+import dali.hamza.shared.ui.icons.outlined.Star
 import dali.hamza.shared.ui.icons.outlined.SwapHoriz
 import dali.hamza.shared.ui.icons.outlined.Sync
 import dali.hamza.shared.domain.models.MetalQuote
@@ -429,7 +430,7 @@ fun HomeScreen(
 
                 // 3. the rest of the watchlist as compact rows
                 if (cards.size > 1) {
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(24.dp))
                     WatchlistRows(
                         cards = cards.drop(1),
                         base = marketBase,
@@ -1033,7 +1034,12 @@ private fun HomeHeadline() {
     }
 }
 
-/** The tracked markets behind the spotlight, as compact rows. */
+/**
+ * The tracked markets behind the spotlight, as compact rows. Same header
+ * recipe and the same width as the Gold section below (SectionHeader: icon
+ * tile + headline + trailing chip), so the title, the caption chip and the
+ * bells line up with that section edge for edge.
+ */
 @Composable
 private fun WatchlistRows(
     cards: List<PairCardData>,
@@ -1042,21 +1048,16 @@ private fun WatchlistRows(
     onAddAlert: (String) -> Unit,
     onOpenPair: (base: String, quote: String) -> Unit,
 ) {
-    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(Res.string.home_watchlist),
-                style = MaterialTheme.typography.titleMedium,
-                color = LedgerColors.TextPrimary,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(Res.string.home_change_7d),
-                style = MaterialTheme.typography.labelSmall,
-                color = LedgerColors.TextMuted,
-            )
-        }
-        Spacer(Modifier.height(4.dp))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionHeader(
+            title = stringResource(Res.string.home_watchlist),
+            icon = Icons.Outlined.Star,
+            iconTint = LedgerColors.Green,
+            trailing = {
+                CaptionChip(text = stringResource(Res.string.home_change_7d))
+            },
+        )
+        Spacer(Modifier.height(8.dp))
         cards.forEachIndexed { index, card ->
             WatchlistRow(
                 card = card,
@@ -1068,6 +1069,20 @@ private fun WatchlistRows(
             )
         }
     }
+}
+
+/** A column caption as a quiet chip, mirroring the Gold section's `XAU · 24K` tile. */
+@Composable
+private fun CaptionChip(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = LedgerColors.TextMuted,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(LedgerColors.SurfaceRaised)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
 }
 
 /** One tracked market: badge, pair, live rate, 7-day change, alert bell. */
@@ -1087,7 +1102,7 @@ private fun WatchlistRow(
                 .heightIn(min = 60.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -1141,7 +1156,7 @@ private fun WatchlistRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 52.dp),
+                modifier = Modifier.padding(start = 46.dp),
                 thickness = 1.dp,
                 color = LedgerColors.BorderSoft,
             )
