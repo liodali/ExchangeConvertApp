@@ -26,7 +26,10 @@ second navigation stack, no per-tab controllers, no UIKit material host.
   and the bar follows it. Selection is never optimistic.
 - Sliding horizontally across the capsule switches destinations: each item
   band the finger crosses requests through that same bridge path, with a
-  haptic tick per crossing and RTL-mirrored band math. A quick flick across
+  haptic tick per crossing and RTL-mirrored band math. The selection lens
+  travels with the finger for the whole slide (no animation while tracking,
+  so it never trails the touch) and springs onto the confirmed destination
+  when the finger lifts. A quick flick across
   one boundary is the degenerate case, and a claimed-but-unproductive touch
   is delivered as the tap it meant to be (finding 14).
 - The capsule is the **only** glass layer. The selected lens is a translucent

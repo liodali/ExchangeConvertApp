@@ -90,6 +90,12 @@ private struct NativeTabBarContent: View {
     @State private var barWidth: CGFloat = 0
     /// Item band the current slide already requested; each band requests once.
     @State private var slideIndex: Int = -1
+    /// Lens leading edge while a slide is in progress (see slideGesture).
+    @State private var lensTrackingX: CGFloat?
+    /// Where the lens and the finger were when the slide began: the lens then
+    /// travels by the finger's displacement, so it never jumps at the start.
+    @State private var slideOriginLeft: CGFloat = 0
+    @State private var slideOriginX: CGFloat = 0
 
     private var visible: Bool { model.snapshot?.isVisible == true }
     private var reduceTransparency: Bool { systemReduceTransparency || model.reduceTransparency }
@@ -142,6 +148,7 @@ private struct NativeTabBarContent: View {
                     LiquidGlassTabBar(
                         tabs: tabs,
                         selectedIndex: Self.selectedIndex(tabs, snapshot: snapshot),
+                        lensTrackingX: lensTrackingX,
                         lensWidth: lensWidth,
                         lensHeight: lensHeight,
                         tint: tint,
@@ -254,6 +261,16 @@ private struct NativeTabBarContent: View {
                 var x = drag.location.x
                 if layoutDirection == .rightToLeft { x = barWidth - x }
                 x = min(max(x, 0), barWidth - 0.01)
+                // the lens travels with the finger for the whole slide
+                if slideIndex == -1 {
+                    slideOriginLeft = CGFloat(model.snapshot.map { Self.selectedIndex(tabs, snapshot: $0) } ?? 0)
+                        * (lensWidth + GlassMetrics.lensSpacing)
+                    var startX = drag.startLocation.x
+                    if layoutDirection == .rightToLeft { startX = barWidth - startX }
+                    slideOriginX = min(max(startX, 0), barWidth)
+                }
+                let maxLeft = max(0, barWidth - 2 * GlassMetrics.capsuleInset - lensWidth)
+                lensTrackingX = min(max(slideOriginLeft + (x - slideOriginX), 0), maxLeft)
                 let index = Int(x / (barWidth / CGFloat(max(1, tabs.count))))
                 guard (0..<tabs.count).contains(index), index != slideIndex else { return }
                 slideIndex = index
@@ -261,7 +278,11 @@ private struct NativeTabBarContent: View {
                 model.select(tabs[index].route)
             }
             .onEnded { drag in
-                defer { slideIndex = -1 }
+                // release: the lens springs onto the confirmed selection
+                defer {
+                    slideIndex = -1
+                    lensTrackingX = nil
+                }
                 guard slideIndex == -1, barWidth > 0 else { return }
                 // claimed but never crossed a band: a sloppy TAP, not a slide
                 let travel = hypot(drag.translation.width, drag.translation.height)

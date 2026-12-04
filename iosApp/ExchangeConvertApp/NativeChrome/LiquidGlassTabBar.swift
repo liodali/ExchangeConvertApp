@@ -15,6 +15,10 @@ import SwiftUI
 struct LiquidGlassTabBar: View {
     let tabs: [GlassTab]
     let selectedIndex: Int
+    /// Leading edge of the lens while a slide is in progress: the lens
+    /// travels with the finger (native-feeling direct manipulation) and
+    /// springs onto `selectedIndex` again when the slide ends. `nil` = no slide.
+    var lensTrackingX: CGFloat? = nil
     let lensWidth: CGFloat
     let lensHeight: CGFloat
     let tint: Color
@@ -40,13 +44,21 @@ struct LiquidGlassTabBar: View {
     private var nested: some View {
         GlassEffectContainer(spacing: 24) {
             ZStack(alignment: .leading) {
-                // below the items: the lens must never cover what it selects
+                // below the items: the lens must never cover what it selects.
+                // During a slide it follows the finger with no animation (a
+                // spring here would make it trail the touch); every other
+                // move — a tab switch, the settle when the slide ends — is
+                // the design's spring.
+                let lensX = lensTrackingX
+                    ?? CGFloat(selectedIndex) * (lensWidth + GlassMetrics.lensSpacing)
                 GlassSelectionLens(tint: tint)
                     .frame(width: lensWidth, height: lensHeight)
-                    .offset(x: CGFloat(selectedIndex) * (lensWidth + GlassMetrics.lensSpacing))
+                    .offset(x: lensX)
                     .animation(
-                        reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8),
-                        value: selectedIndex
+                        (lensTrackingX == nil && !reduceMotion)
+                            ? .spring(response: 0.4, dampingFraction: 0.8)
+                            : nil,
+                        value: lensX
                     )
                 HStack(spacing: GlassMetrics.lensSpacing) {
                     ForEach(tabs.indices, id: \.self) { index in
