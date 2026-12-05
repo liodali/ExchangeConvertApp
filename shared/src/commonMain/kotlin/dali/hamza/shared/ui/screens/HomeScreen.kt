@@ -413,10 +413,7 @@ fun HomeScreen(
                 }
                 val alertedQuotes = rateAlertsViewModel.alerts.map { it.quote }.toSet()
 
-                // 1. headline
-                HomeHeadline()
-
-                // 2. spotlight: the first tracked market, full card
+                // 1. spotlight: the first tracked market, full card
                 MarketOverviewSection(
                     pairCards = cards.take(1),
                     base = marketBase,
@@ -1016,30 +1013,6 @@ private fun LiveChip() {
 
 // ------------------------------------------------ Option C: Home shortcuts
 
-/** Option C headline: discovery first - the converter is one tap away. */
-@Composable
-private fun HomeHeadline() {
-    Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)) {
-        Text(
-            text = stringResource(Res.string.home_headline),
-            style = MaterialTheme.typography.headlineMedium,
-            color = LedgerColors.TextPrimary,
-        )
-        Text(
-            text = stringResource(Res.string.home_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = LedgerColors.TextMuted,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-    }
-}
-
-/**
- * The tracked markets behind the spotlight, as compact rows. Same header
- * recipe and the same width as the Gold section below (SectionHeader: icon
- * tile + headline + trailing chip), so the title, the caption chip and the
- * bells line up with that section edge for edge.
- */
 @Composable
 private fun WatchlistRows(
     cards: List<PairCardData>,
@@ -1173,7 +1146,6 @@ private fun ConverterShortcut(onOpenConverter: () -> Unit) {
     BentoCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
             .clickable(onClick = onOpenConverter),
         fill = LedgerColors.GreenSoft,
         cornerRadius = 18.dp,
