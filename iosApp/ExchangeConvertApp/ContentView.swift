@@ -17,10 +17,10 @@ struct ContentView: View {
         #endif
     }
 
-    /// Shared Compose Multiplatform app (same UI code as Android).
+    /// Shared Compose Multiplatform app (same UI code as Android) with the
+    /// native Liquid Glass bar over it — the Option C shell, live.
     private var productionContent: some View {
-        ComposeViewControllerProvider()
-            .ignoresSafeArea()
+        NativeChromeRoot()
     }
 }
 

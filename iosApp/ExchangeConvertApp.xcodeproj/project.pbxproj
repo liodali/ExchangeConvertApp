@@ -29,6 +29,7 @@
 		A1000020 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A2000030 /* Localizable.xcstrings */; };
 		A1000021 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A2000031 /* InfoPlist.xcstrings */; };
 		A1000030 /* GlassSandbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000040 /* GlassSandbox.swift */; };
+		A1000034 /* ProductionChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000045 /* ProductionChrome.swift */; };
 		A1000031 /* GlassChromeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000041 /* GlassChromeModel.swift */; };
 		A1000032 /* NativeTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000042 /* NativeTabBar.swift */; };
 		A1000033 /* LiquidGlassTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000043 /* LiquidGlassTabBar.swift */; };
@@ -96,6 +97,7 @@
 		A2000041 /* GlassChromeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassChromeModel.swift; sourceTree = "<group>"; };
 		A2000042 /* NativeTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBar.swift; sourceTree = "<group>"; };
 		A2000043 /* LiquidGlassTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassTabBar.swift; sourceTree = "<group>"; };
+		A2000045 /* ProductionChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionChrome.swift; sourceTree = "<group>"; };
 		C2000001 /* GlassSandboxUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSandboxUITests.swift; sourceTree = "<group>"; };
 		C2000002 /* ExchangeConvertAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ExchangeConvertAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -166,6 +168,7 @@
 				A2000041 /* GlassChromeModel.swift */,
 				A2000042 /* NativeTabBar.swift */,
 				A2000043 /* LiquidGlassTabBar.swift */,
+				A2000045 /* ProductionChrome.swift */,
 			);
 			path = NativeChrome;
 			sourceTree = "<group>";
@@ -419,6 +422,7 @@
 				A1000017 /* RateAlertIntents.swift in Sources */,
 				A1000018 /* OpenAppIntents.swift in Sources */,
 				A1000019 /* SovereignShortcuts.swift in Sources */,
+				A1000034 /* ProductionChrome.swift in Sources */,
 				A1000030 /* GlassSandbox.swift in Sources */,
 				A1000031 /* GlassChromeModel.swift in Sources */,
 				A1000032 /* NativeTabBar.swift in Sources */,

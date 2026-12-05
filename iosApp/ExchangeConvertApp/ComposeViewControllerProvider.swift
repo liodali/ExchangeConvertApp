@@ -7,10 +7,14 @@ import SharedKMP
 /// pre-action (`:shared:embedAndSignAppleFrameworkForXcode`) and re-exported
 /// through the local Swift package `SharedKMP`.
 struct ComposeViewControllerProvider: UIViewControllerRepresentable {
+    /// When provided, the shared shell binds it and hides its own Compose
+    /// compact bar — the SwiftUI overlay in this file's caller draws the bar.
+    var navigationBridge: NativeNavigationBridge? = nil
 
     func makeUIViewController(context: Context) -> UIViewController {
         let controller = MainViewControllerKt.MainViewController(
             serverURL: ExchangeSecrets.apiHost,
+            navigationBridge: navigationBridge,
         )
         // Compose's first frame can take several seconds in Debug builds —
         // paint the Sovereign canvas (Option C slate #121A1D) from the very

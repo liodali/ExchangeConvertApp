@@ -150,6 +150,12 @@ private fun railInitials(username: String): String =
 fun ExchangeCurrencyApp(
     viewModel: SharedViewModel,
     modifier: Modifier = Modifier,
+    /**
+     * Platform-native chrome host (iOS Liquid Glass bar). When provided the
+     * shell binds it, hides its own Compose compact bar and reserves the
+     * host's measured clearance on roots. Null (Android): Compose bar stays.
+     */
+    nativeChrome: NativeChromeConnection? = null,
 ) {
     // appearance (Account → Appearance): storage-backed so the choice
     // survives restarts; SYSTEM follows the platform setting
@@ -643,11 +649,22 @@ fun ExchangeCurrencyApp(
                     isKeyboardVisible = imeVisible,
                 ),
             )
+            // a native chrome host replaces the Compose compact bar entirely
             val showCompactNavigation =
+                nativeChrome == null &&
                 mode == LedgerWindowMode.COMPACT && navState.isBottomBarVisible
             val selected = PrimaryNavigation.destination(currentRoute)
                 ?.let { primary -> LedgerDestination.entries.firstOrNull { it.route == primary.route } }
             val isRootRoute = selected?.route == currentRoute
+            // bind the native bar to the shell: publish the resolved state,
+            // native taps come back through selectRoot (never optimistic)
+            nativeChrome?.ChromeBinding(
+                state = navState,
+                onSelect = { destination ->
+                    PrimaryDestination.entries.firstOrNull { it.route == destination.route }
+                        ?.let { selectRoot(it) }
+                },
+            )
         if (isIos()) {
             // iOS owns its content clearance in ONE place: roots keep room for
             // the floating capsule (also while it is transiently hidden, so
@@ -655,10 +672,11 @@ fun ExchangeCurrencyApp(
             // clear the gesture inset. Android's Scaffold pads mechanically.
             val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues()
                 .calculateBottomPadding()
-            val navClearance = if (mode == LedgerWindowMode.COMPACT && isRootRoute) {
-                capsuleClearance(navigationBarBottom)
-            } else {
-                pageClearance(navigationBarBottom)
+            val navClearance = when {
+                // the native bar reports its height; reserve exactly that
+                nativeChrome != null -> nativeChrome.rootClearance()
+                mode == LedgerWindowMode.COMPACT && isRootRoute -> capsuleClearance(navigationBarBottom)
+                else -> pageClearance(navigationBarBottom)
             }
             CompositionLocalProvider(LocalNativeNavClearance provides navClearance) {
             Box(

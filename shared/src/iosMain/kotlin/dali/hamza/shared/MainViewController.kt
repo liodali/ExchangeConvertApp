@@ -4,6 +4,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeUIViewController
 import dali.hamza.shared.di.initSharedKoin
 import dali.hamza.shared.ui.ExchangeCurrencyApp
+import dali.hamza.shared.ui.IOSNativeChromeConnection
 import dali.hamza.shared.ui.navigation.NativeNavigationBridge
 import dali.hamza.shared.ui.sandbox.GlassSandboxApp
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
@@ -19,11 +20,16 @@ import platform.UIKit.UIViewController
  */
 fun MainViewController(
     serverURL: String,
+    /** When provided, the native Liquid Glass bar replaces the Compose bar. */
+    navigationBridge: NativeNavigationBridge? = null,
 ): UIViewController {
     val koin = initSharedKoin(serverURL = serverURL)
     return ComposeUIViewController {
         val viewModel = remember { koin.get<SharedViewModel>() }
-        ExchangeCurrencyApp(viewModel = viewModel)
+        ExchangeCurrencyApp(
+            viewModel = viewModel,
+            nativeChrome = navigationBridge?.let { IOSNativeChromeConnection(it) },
+        )
     }
 }
 
