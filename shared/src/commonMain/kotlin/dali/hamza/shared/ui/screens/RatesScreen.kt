@@ -176,6 +176,12 @@ fun RatesScreen(
                     onClick = { showBasePicker = true },
                 )
                 Spacer(Modifier.height(12.dp))
+                // Metals have their own units (per troy ounce) and their own
+                // screen. The teaser leads the page so it stays reachable
+                // without scrolling past ~170 fiat rows, and it survives the
+                // list's loading, error and empty states.
+                MetalsTeaser(onClick = onOpenMetals)
+                Spacer(Modifier.height(12.dp))
                 LedgerSearchField(
                     value = search,
                     onValueChange = { search = it },
@@ -253,8 +259,6 @@ fun RatesScreen(
                 }
 
                 Spacer(Modifier.height(20.dp))
-                MetalsTeaser(onClick = onOpenMetals)
-                Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(Res.string.rates_disclaimer),
                     style = MaterialTheme.typography.labelSmall,
