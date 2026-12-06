@@ -110,7 +110,7 @@ fun RatesScreen(
 ) {
     val state by viewModel.state.collectAsState()
     LaunchedEffect(Unit) {
-        viewModel.selectBase(initialBase?.takeIf { it.isNotEmpty() } ?: RatesViewModel.DEFAULT_BASE)
+        viewModel.start(initialBase?.takeIf { it.isNotEmpty() } ?: RatesViewModel.DEFAULT_BASE)
     }
     LaunchedEffect(currencies) { viewModel.setCurrencyNames(currencies) }
     LaunchedEffect(favourites) { viewModel.setFavourites(favourites) }

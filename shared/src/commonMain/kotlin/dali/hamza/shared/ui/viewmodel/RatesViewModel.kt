@@ -75,6 +75,24 @@ class RatesViewModel(private val repository: IRepository) {
         rebind()
     }
 
+    /**
+     * Screen entry. Seeds the base from the stored market base and makes sure
+     * quotes are on their way.
+     *
+     * [selectBase] is deliberately a no-op for the current base (tapping the
+     * already-selected entry in the picker must not refetch), so it cannot be
+     * used here: a default install stores USD, the screen also starts on USD,
+     * and nothing would ever load. Re-entering with rows already on screen
+     * keeps them instead of refetching.
+     */
+    fun start(code: String) {
+        if (code != _state.value.base) {
+            selectBase(code)
+            return
+        }
+        if (!_state.value.hasQuotes && !_state.value.isLoading) load()
+    }
+
     /** Browse quotes for another base. Local to this screen — never persisted. */
     fun selectBase(code: String) {
         if (code == _state.value.base) return
