@@ -1,6 +1,8 @@
 name: iOS → TestFlight (asc)
 
-# Builds the iOS app on a macOS runner with the asc CLI:
+# Builds the iOS app with Xcode 27, on a macOS runner, with the asc CLI:
+#   runner = GitHub's `xcode-27` image, or an idle self-hosted Mac that
+#   carries the same `xcode-27` label (see select-runner)
 #   Gradle (shared KMP framework, via the scheme pre-action)
 #   → xcodebuild archive (Release, manual signing with a CI identity)
 #   → export IPA (app-store-connect)
@@ -38,6 +40,10 @@ env:
   PROJECT: iosApp/ExchangeConvertApp.xcodeproj
   SCHEME: ExchangeConvertApp
   CONFIGURATION: Release
+  # The release toolchain. Xcode 27 ships on its own runner image (the
+  # macos-26 image stops at Xcode 26.6), and every build asserts this major
+  # before any secret is materialised.
+  REQUIRED_XCODE_MAJOR: "27"
   ARTIFACTS: .asc/artifacts
   # S3-compatible cache backend (GarageHQ on the OVH VPS). Set as repo
   # VARIABLES: S3_CACHE_ENDPOINT (https://s3.example.tld), S3_CACHE_BUCKET.
@@ -88,8 +94,15 @@ jobs:
         with:
           github-token: ${{ secrets.RUNNER_READ_TOKEN || github.token }}
           script: |
-            const hosted = ['macos-26'];
-            const selfHosted = ['self-hosted', 'macOS', 'ARM64', 'exchange-mac'];
+            // Hosted: Xcode 27 lives on its own image — `macos-26` stops at
+            // Xcode 26.6 (actions/runner-images#15397). `xcode-27-xlarge` is the
+            // paid large runner and is deliberately not used.
+            const hosted = ['xcode-27'];
+            // Self-hosted is preferred only when the Mac declares the same
+            // toolchain in its runner labels: `xcode-27` is added by hand once
+            // Xcode 27 is installed there. Without this an idle Mac on an older
+            // Xcode would be picked and silently ship that instead.
+            const selfHosted = ['self-hosted', 'macOS', 'ARM64', 'exchange-mac', 'xcode-27'];
             let selected = hosted;
             if (!process.env.RUNNER_READ_TOKEN) {
               core.warning('RUNNER_READ_TOKEN is not configured; using the paid GitHub-hosted macOS runner.');
@@ -117,7 +130,7 @@ jobs:
   build-and-upload:
     name: Archive, export, upload
     needs: select-runner
-    # Prefer the idle local Mac; otherwise use GitHub's Xcode 26+ image.
+    # Prefer the idle local Mac; otherwise use GitHub's Xcode 27 image.
     # Selection is a snapshot: a subsequent disconnect can still queue the job.
     runs-on: ${{ fromJSON(needs.select-runner.outputs.runner) }}
     timeout-minutes: 90
@@ -169,10 +182,20 @@ jobs:
           echo "CI_SIGNING_DIR=$SIGNING_DIR" >> "$GITHUB_ENV"
           echo "ASC_CONFIG_PATH=$SIGNING_DIR/asc-config.json" >> "$GITHUB_ENV"
 
-      - name: Show toolchain
+      # Fail fast, before any secret is materialised: the toolchain is part of
+      # the release. Both the hosted image and a self-hosted Mac build with
+      # whatever xcode-select points at, so a runner on another Xcode major
+      # must stop here instead of shipping an IPA nobody validated.
+      - name: Verify toolchain (Xcode ${{ env.REQUIRED_XCODE_MAJOR }})
         run: |
+          set -euo pipefail
           xcodebuild -version
           sw_vers
+          found=$(xcodebuild -version | awk '/^Xcode /{ print $2; exit }' | cut -d. -f1)
+          if [ "$found" != "$REQUIRED_XCODE_MAJOR" ]; then
+            echo "::error::this release needs Xcode $REQUIRED_XCODE_MAJOR, but the runner has $(xcodebuild -version | head -n 1)"
+            exit 1
+          fi
 
       # Java for the Gradle pre-action that builds the shared KMP framework
       - name: Set up JDK 21
