@@ -11,9 +11,20 @@ plugins {
 }
 // Firebase Cloud Messaging (server-push rate alerts — plans/server-push-alerts.md).
 // Applied only when the config file exists, so builds stay green until
-// google-services.json is dropped in from the Firebase console (both packages:
-// com.sovereignledger.app + .debug must be registered there).
-if (file("google-services.json").exists()) {
+// google-services.json is dropped in from the Firebase console.
+// Side-by-side debug builds (-Pdebug.applicationIdSuffix) additionally need a
+// client for that id: the plugin has no switch for an unregistered package and
+// fails the build with "No matching client found". Until the id is registered
+// in the console those builds simply run without Firebase — the app is inert
+// without a FirebaseApp (ExchangeApplication guards the token fetch).
+val applicationIdBase = "com.sovereignledger.app"
+val sideByIdSuffix = providers.gradleProperty("debug.applicationIdSuffix").orNull
+val googleServicesApplies = when {
+    !file("google-services.json").exists() -> false
+    sideByIdSuffix == null -> true
+    else -> file("google-services.json").readText().contains("\"$applicationIdBase$sideByIdSuffix\"")
+}
+if (googleServicesApplies) {
     apply(plugin = "com.google.gms.google-services")
 }
 // Properties loading
@@ -56,7 +67,7 @@ android {
     compileSdk = 37
     namespace = "dali.hamza.echangecurrencyapp"
     defaultConfig {
-        applicationId = "com.sovereignledger.app"
+        applicationId = applicationIdBase
         minSdk = 26
         // explicit: target doesn't silently move with future compileSdk bumps
         targetSdk = 37
@@ -156,6 +167,14 @@ android {
             // debug↔release overwrites seamless and data-preserving. Machines
             // without the key fall back to the default debug keystore.
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Opt-in escape hatch: that overwrite only works on a device whose
+            // app was installed from a local APK. A Play-installed build is
+            // signed by Google's Play App Signing key, so Android rejects every
+            // locally signed APK over it regardless of this signingConfig.
+            // -Pdebug.applicationIdSuffix=.debug installs side by side instead
+            // (com.sovereignledger.app.debug). Push is inert there:
+            // google-services.json declares no client for that id.
+            applicationIdSuffix = sideByIdSuffix
         }
     }
 
