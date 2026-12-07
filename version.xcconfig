@@ -2,8 +2,11 @@
 // 0.20.0: Option C core screens — four roots (Home, Rates, Convert,
 //       Account), the new Rates screen, regrouped Account, and the
 //       native Liquid Glass tab bar on iOS.
-//  STAGING: app-v0.20.0-stg+103 + ios-v0.20.0-stg+103 — Android and iOS
-//       aligned on one build number (Play highest 84, ASC highest 102).
+//  STAGING 0.20.0: ios-v0.20.0-stg+103 (ASC highest 102) and
+//       app-v0.20.0-stg+85 (Play highest 84). NOT aligned: the Play
+//       preflight only allows the next build 1–3 above Play's highest,
+//       so app-v0.20.0-stg+103 was rejected before building. Android
+//       keeps its own sequence; this file flips to it after the iOS tag.
 //       First iOS build on Xcode 27 (GitHub's xcode-27 runner image).
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
@@ -24,4 +27,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 103
+CURRENT_PROJECT_VERSION = 85
