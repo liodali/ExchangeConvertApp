@@ -8,6 +8,11 @@
 //       so app-v0.20.0-stg+103 was rejected before building. Android
 //       keeps its own sequence; this file flips to it after the iOS tag.
 //       First iOS build on Xcode 27 (GitHub's xcode-27 runner image).
+//  ANDROID STAGING (round 2): app-v0.20.0-stg+86 — the +85 upload
+//       predates the Option C favourites/alerts work (its tag was cut
+//       at the release-bump commit) and its GitHub release 403'd; the
+//       workflow now carries permissions:contents:write. Play highest
+//       becomes 85, so 86 stays inside the +1..3 window either way.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -27,4 +32,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 85
+CURRENT_PROJECT_VERSION = 86
