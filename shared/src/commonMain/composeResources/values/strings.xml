@@ -235,15 +235,18 @@
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_title">Rate Alerts</string>
     <string name="alerts_header">Pick a delivery per alert: server push (works even when the app is closed) or on-device checks.</string>
-    <string name="alerts_empty_title">No alerts yet</string>
-    <string name="alerts_empty_message">Track a pair — pushed from our servers or checked on device, your choice.</string>
-    <string name="alerts_new">New Alert</string>
-    <string name="alerts_add">Add alert</string>
+    <string name="alerts_saved_label">SAVED ALERTS</string>
+    <string name="alerts_empty_title">Keep an eye on a rate</string>
+    <string name="alerts_empty_message">Create your first rule for a currency pair or a precious-metal market.</string>
+    <string name="alerts_new">Add a rate alert</string>
     <string name="alerts_pick_base">Choose base currency</string>
     <string name="alerts_pick_quote">Choose quote currency</string>
+    <string name="alerts_pair_section">MARKET PAIR</string>
+    <string name="alerts_rule_section">NOTIFICATION RULE</string>
     <string name="alerts_delivery">Deliver via</string>
     <string name="alerts_delivery_local">On device</string>
     <string name="alerts_delivery_push">Push</string>
+    <string name="alerts_delivery_note">Push cadence depends on the service tier. On-device checks depend on background availability.</string>
     <string name="alerts_server_section">SERVER PUSH</string>
     <string name="alerts_local_section">ON DEVICE</string>
     <string name="alerts_mode_section">Notify me</string>
@@ -252,7 +255,7 @@
     <string name="alerts_mode_on_move">On move</string>
     <string name="alerts_threshold">Move ≥ %%</string>
     <string name="alerts_threshold_hint">0.5</string>
-    <string name="alerts_usage">%1$d of %2$d alerts used</string>
+    <string name="alerts_threshold_note">Since last notification</string>
     <string name="alerts_free_note">Free plan: 1 pushed alert (checked every 2h) plus up to 2 on-device alerts. Dinarly login will unlock more.</string>
     <string name="alerts_guest_note">Free plan: pushed alerts are checked every 2 hours — one pushed alert.</string>
     <string name="alerts_push_fallback">Push service unreachable — alert saved on device instead.</string>
@@ -264,17 +267,28 @@
     <string name="alerts_resumed">%1$s → %2$s resumed.</string>
     <string name="alerts_paused">%1$s → %2$s paused.</string>
     <string name="alerts_local_hint">Pushed alerts arrive even when the app is closed — use “Move to push” under an alert.</string>
-    <string name="alerts_pair">%1$s → %2$s</string>
+    <string name="alerts_pair">%1$s / %2$s</string>
+    <string name="alerts_desc_threshold">Notify after a ±%1$s%% move</string>
+    <string name="alerts_desc_periodic">Periodic summary every %1$dh</string>
     <string name="alerts_every">Every %1$dh</string>
     <string name="alerts_threshold_value">±%1$s%%</string>
+    <string name="alerts_status_monitoring">Monitoring</string>
+    <string name="alerts_status_paused">Paused</string>
+    <string name="alerts_delete_title">Delete %1$s / %2$s?</string>
+    <string name="alerts_delete_body">This removes the rule. Your favourites stay in your overview.</string>
+    <string name="alerts_delete_confirm">Delete alert</string>
     <string name="alerts_last_rate">Last rate %1$s</string>
-    <string name="alerts_permission_banner">Notifications are off for this app — enable them to receive rate alerts.</string>
+    <string name="alerts_perm_title">Notifications are disabled</string>
+    <string name="alerts_perm_body">Your alert rules are saved, but delivery is off.</string>
     <string name="alerts_permission_enable">Enable</string>
     <string name="alerts_awaiting">Awaiting first background check</string>
     <string name="alerts_notified_at">Last notification %1$s</string>
     <string name="alerts_at_cap">Alert limit reached — remove one to add another.</string>
     <string name="alerts_add_for">Add rate alert for %1$s</string>
     <string name="alerts_active_for">Rate alert active for %1$s</string>
+    <string name="alerts_no_guarantee_title">No guaranteed delivery time</string>
+    <string name="alerts_no_guarantee_body">Permission, connectivity and OS background limits can affect notifications.</string>
+    <string name="alerts_save">Save alert</string>
 
     <!-- ===== FAQ ===== -->
     <string name="faq_hero">How can we assist you?</string>

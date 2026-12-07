@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -35,10 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import echangecurrencyapp.shared.generated.resources.Res
-import echangecurrencyapp.shared.generated.resources.alerts_add
 import echangecurrencyapp.shared.generated.resources.alerts_at_cap
 import echangecurrencyapp.shared.generated.resources.alerts_delivery
 import echangecurrencyapp.shared.generated.resources.alerts_delivery_local
+import echangecurrencyapp.shared.generated.resources.alerts_delivery_note
 import echangecurrencyapp.shared.generated.resources.alerts_delivery_push
 import echangecurrencyapp.shared.generated.resources.alerts_guest_note
 import echangecurrencyapp.shared.generated.resources.alerts_mode_hourly
@@ -46,11 +47,16 @@ import echangecurrencyapp.shared.generated.resources.alerts_mode_on_move
 import echangecurrencyapp.shared.generated.resources.alerts_mode_section
 import echangecurrencyapp.shared.generated.resources.alerts_mode_two_hours
 import echangecurrencyapp.shared.generated.resources.alerts_new
+import echangecurrencyapp.shared.generated.resources.alerts_no_guarantee_body
+import echangecurrencyapp.shared.generated.resources.alerts_no_guarantee_title
+import echangecurrencyapp.shared.generated.resources.alerts_pair_section
 import echangecurrencyapp.shared.generated.resources.alerts_pick_base
 import echangecurrencyapp.shared.generated.resources.alerts_pick_quote
+import echangecurrencyapp.shared.generated.resources.alerts_rule_section
+import echangecurrencyapp.shared.generated.resources.alerts_save
 import echangecurrencyapp.shared.generated.resources.alerts_threshold
 import echangecurrencyapp.shared.generated.resources.alerts_threshold_hint
-import echangecurrencyapp.shared.generated.resources.common_cancel
+import echangecurrencyapp.shared.generated.resources.alerts_threshold_note
 import echangecurrencyapp.shared.generated.resources.common_from
 import echangecurrencyapp.shared.generated.resources.common_to
 import dali.hamza.shared.domain.models.AlertSource
@@ -92,7 +98,7 @@ private fun presetsFor(source: AlertSource, tier: DataTier): List<AlertPreset> =
 }
 
 /**
- * "New Rate Alert" form — shared by the Rate Alerts screen and the Home
+ * "Add a rate alert" form — shared by the Rate Alerts screen and the Home
  * market-overview cards (bell action on a tracked market).
  *
  * Hosted in a [ModalBottomSheet] (not a [androidx.compose.ui.window.Dialog]):
@@ -105,7 +111,7 @@ private fun presetsFor(source: AlertSource, tier: DataTier): List<AlertPreset> =
  * editable through the currency pickers. Delivery is a toggle — **On
  * device** (local engine, all modes) or **Push** (server-evaluated, 2h
  * digest for guests); each list has its own cap and disables creation
- * when reached.
+ * when reached. Dismiss is the sheet's swipe/scrim (no extra Cancel).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,18 +172,65 @@ fun AddRateAlertDialog(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = LedgerColors.TextPrimary,
             )
-            LedgerListRow(
+
+            // MARKET PAIR — small-caps label over the two picker rows
+            BentoCard(
+                modifier = Modifier
+                    .padding(top = 20.dp)
+                    .fillMaxWidth(),
+                fill = LedgerColors.Card,
+                cornerRadius = 16.dp,
+                padding = PaddingValues(12.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.alerts_pair_section),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.TextMuted,
+                )
+                Spacer(Modifier.height(8.dp))
+                LedgerListRow(
+                    label = stringResource(Res.string.common_from),
+                    value = base,
+                    onClick = { picking = 1 },
+                )
+                Spacer(Modifier.height(8.dp))
+                LedgerListRow(
+                    label = stringResource(Res.string.common_to),
+                    value = quote,
+                    onClick = { picking = 2 },
+                )
+            }
+
+            Text(
                 modifier = Modifier.padding(top = 20.dp),
-                label = stringResource(Res.string.common_from),
-                value = base,
-                onClick = { picking = 1 },
+                text = stringResource(Res.string.alerts_rule_section),
+                style = MaterialTheme.typography.labelMedium,
+                color = LedgerColors.TextSecondary,
             )
-            LedgerListRow(
-                modifier = Modifier.padding(top = 8.dp),
-                label = stringResource(Res.string.common_to),
-                value = quote,
-                onClick = { picking = 2 },
+            Spacer(Modifier.height(12.dp))
+            SegmentedRow(
+                options = presets.map { it.label() to it },
+                selected = preset,
+                onSelect = { preset = it },
             )
+            if (preset == AlertPreset.ON_MOVE) {
+                LedgerInput(
+                    modifier = Modifier.padding(top = 16.dp),
+                    value = thresholdText,
+                    onValueChange = { input ->
+                        thresholdText = input.filter { it.isDigit() || it == '.' }
+                    },
+                    label = stringResource(Res.string.alerts_threshold),
+                    trailing = {
+                        Text(
+                            text = stringResource(Res.string.alerts_threshold_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LedgerColors.TextTertiary,
+                        )
+                    },
+                )
+            }
+
             Text(
                 modifier = Modifier.padding(top = 20.dp),
                 text = stringResource(Res.string.alerts_delivery),
@@ -193,35 +246,19 @@ fun AddRateAlertDialog(
                 selected = source,
                 onSelect = { source = it },
             )
-
+            // honest delivery footnote — both engines, always
             Text(
-                modifier = Modifier.padding(top = 20.dp),
-                text = stringResource(Res.string.alerts_mode_section),
-                style = MaterialTheme.typography.labelMedium,
-                color = LedgerColors.TextSecondary,
-            )
-            Spacer(Modifier.height(12.dp))
-            SegmentedRow(
-                options = presets.map { it.label() to it },
-                selected = preset,
-                onSelect = { preset = it },
+                modifier = Modifier.padding(top = 12.dp),
+                text = stringResource(Res.string.alerts_delivery_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = LedgerColors.TextTertiary,
             )
             if (source == AlertSource.SERVER && tier == DataTier.GUEST) {
                 Text(
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                     text = stringResource(Res.string.alerts_guest_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = LedgerColors.TextTertiary,
-                )
-            }
-            if (preset == AlertPreset.ON_MOVE) {
-                LedgerInput(
-                    modifier = Modifier.padding(top = 16.dp),
-                    value = thresholdText,
-                    onValueChange = { input ->
-                        thresholdText = input.filter { it.isDigit() || it == '.' }
-                    },
-                    label = stringResource(Res.string.alerts_threshold),
                 )
             }
             if (atCap) {
@@ -232,33 +269,46 @@ fun AddRateAlertDialog(
                     color = LedgerColors.Gold,
                 )
             }
-            Row(
-                modifier = Modifier.padding(top = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+
+            // no-guarantee card — the honest limits of both engines
+            BentoCard(
+                modifier = Modifier
+                    .padding(top = 20.dp)
+                    .fillMaxWidth(),
+                fill = LedgerColors.GreenSoft,
+                cornerRadius = 16.dp,
+                padding = PaddingValues(16.dp),
             ) {
-                LedgerButton(
-                    text = stringResource(Res.string.common_cancel),
-                    onClick = onDismiss,
-                    variant = LedgerButtonVariant.TONAL,
-                    modifier = Modifier.weight(1f),
+                Text(
+                    text = stringResource(Res.string.alerts_no_guarantee_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.TextPrimary,
                 )
-                LedgerButton(
-                    text = stringResource(Res.string.alerts_add),
-                    onClick = {
-                        onConfirm(
-                            base,
-                            quote,
-                            if (preset == AlertPreset.ON_MOVE) RateAlertMode.THRESHOLD else RateAlertMode.PERIODIC,
-                            if (preset == AlertPreset.TWO_HOURS) RateAlert.INTERVAL_TWO_HOURS else RateAlert.INTERVAL_HOURLY,
-                            threshold ?: RateAlert.DEFAULT_THRESHOLD_PERCENT,
-                            source,
-                        )
-                    },
-                    enabled = valid,
-                    modifier = Modifier.weight(1f),
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(Res.string.alerts_no_guarantee_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LedgerColors.TextTertiary,
                 )
             }
+
+            LedgerButton(
+                text = stringResource(Res.string.alerts_save),
+                onClick = {
+                    onConfirm(
+                        base,
+                        quote,
+                        if (preset == AlertPreset.ON_MOVE) RateAlertMode.THRESHOLD else RateAlertMode.PERIODIC,
+                        if (preset == AlertPreset.TWO_HOURS) RateAlert.INTERVAL_TWO_HOURS else RateAlert.INTERVAL_HOURLY,
+                        threshold ?: RateAlert.DEFAULT_THRESHOLD_PERCENT,
+                        source,
+                    )
+                },
+                enabled = valid,
+                modifier = Modifier
+                    .padding(top = 24.dp)
+                    .fillMaxWidth(),
+            )
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -281,5 +331,3 @@ fun AddRateAlertDialog(
         )
     }
 }
-
-

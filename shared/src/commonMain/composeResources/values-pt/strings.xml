@@ -234,15 +234,18 @@
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_title">Alertas de Cotação</string>
     <string name="alerts_header">Escolha a entrega de cada alerta: push do servidor (funciona mesmo com o app fechado) ou verificações no dispositivo.</string>
-    <string name="alerts_empty_title">Nenhum alerta ainda</string>
-    <string name="alerts_empty_message">Acompanhe um par — com push de nossos servidores ou verificação no dispositivo, você escolhe.</string>
-    <string name="alerts_new">Novo Alerta</string>
-    <string name="alerts_add">Adicionar alerta</string>
+    <string name="alerts_saved_label">ALERTAS SALVOS</string>
+    <string name="alerts_empty_title">Fique de olho em uma cotação</string>
+    <string name="alerts_empty_message">Crie sua primeira regra para um par de moedas ou um mercado de metais preciosos.</string>
+    <string name="alerts_new">Adicionar um alerta de cotação</string>
     <string name="alerts_pick_base">Escolher moeda base</string>
     <string name="alerts_pick_quote">Escolher moeda de cotação</string>
+    <string name="alerts_pair_section">PAR DE MERCADO</string>
+    <string name="alerts_rule_section">REGRA DE NOTIFICAÇÃO</string>
     <string name="alerts_delivery">Entrega por</string>
     <string name="alerts_delivery_local">No dispositivo</string>
     <string name="alerts_delivery_push">Push</string>
+    <string name="alerts_delivery_note">A frequência de push depende do nível do serviço. As verificações no dispositivo dependem da disponibilidade em segundo plano.</string>
     <string name="alerts_server_section">PUSH DO SERVIDOR</string>
     <string name="alerts_local_section">NO DISPOSITIVO</string>
     <string name="alerts_mode_section">Notificar-me</string>
@@ -251,7 +254,7 @@
     <string name="alerts_mode_on_move">Ao variar</string>
     <string name="alerts_threshold">Variação ≥ %%</string>
     <string name="alerts_threshold_hint">0.5</string>
-    <string name="alerts_usage">%1$d de %2$d alertas usados</string>
+    <string name="alerts_threshold_note">Desde a última notificação</string>
     <string name="alerts_free_note">Plano gratuito: 1 alerta push (verificado a cada 2h) e até 2 alertas no dispositivo. O login Dinarly liberará mais.</string>
     <string name="alerts_guest_note">Plano gratuito: alertas push verificados a cada 2 horas — um alerta push.</string>
     <string name="alerts_push_fallback">Serviço de push inacessível — alerta salvo no dispositivo.</string>
@@ -263,17 +266,28 @@
     <string name="alerts_resumed">%1$s → %2$s reativado.</string>
     <string name="alerts_paused">%1$s → %2$s pausado.</string>
     <string name="alerts_local_hint">Alertas push chegam mesmo com o app fechado — use “Mover para push” abaixo de um alerta.</string>
-    <string name="alerts_pair">%1$s → %2$s</string>
+    <string name="alerts_pair">%1$s / %2$s</string>
+    <string name="alerts_desc_threshold">Notificar após uma variação de ±%1$s%%</string>
+    <string name="alerts_desc_periodic">Resumo periódico a cada %1$d h</string>
     <string name="alerts_every">A cada %1$d h</string>
     <string name="alerts_threshold_value">±%1$s%%</string>
+    <string name="alerts_status_monitoring">Monitorando</string>
+    <string name="alerts_status_paused">Pausado</string>
+    <string name="alerts_delete_title">Excluir %1$s / %2$s?</string>
+    <string name="alerts_delete_body">Isso remove a regra. Seus favoritos permanecem na sua visão geral.</string>
+    <string name="alerts_delete_confirm">Excluir alerta</string>
     <string name="alerts_last_rate">Última cotação %1$s</string>
-    <string name="alerts_permission_banner">As notificações estão desativadas para este app — ative-as para receber alertas de cotação.</string>
+    <string name="alerts_perm_title">Notificações desativadas</string>
+    <string name="alerts_perm_body">Suas regras de alerta estão salvas, mas a entrega está desativada.</string>
     <string name="alerts_permission_enable">Ativar</string>
     <string name="alerts_awaiting">Aguardando a primeira verificação em segundo plano</string>
     <string name="alerts_notified_at">Última notificação %1$s</string>
     <string name="alerts_at_cap">Limite de alertas atingido — remova um para adicionar outro.</string>
     <string name="alerts_add_for">Adicionar alerta de cotação para %1$s</string>
     <string name="alerts_active_for">Alerta de cotação ativo para %1$s</string>
+    <string name="alerts_no_guarantee_title">Sem tempo de entrega garantido</string>
+    <string name="alerts_no_guarantee_body">Permissões, conectividade e limites de segundo plano do sistema podem afetar as notificações.</string>
+    <string name="alerts_save">Salvar alerta</string>
 
     <!-- ===== FAQ ===== -->
     <string name="faq_hero">Como podemos ajudá-lo?</string>

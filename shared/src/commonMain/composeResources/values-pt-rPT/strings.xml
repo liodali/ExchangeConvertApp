@@ -101,14 +101,22 @@
 
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_header">Escolha a entrega de cada alerta: push do servidor (funciona mesmo com a aplicação fechada) ou verificações no dispositivo.</string>
-    <string name="alerts_empty_message">Acompanhe um par — com push dos nossos servidores ou verificação no dispositivo, a escolha é sua.</string>
+    <string name="alerts_saved_label">ALERTAS GUARDADOS</string>
+    <string name="alerts_empty_title">Fique de olho numa cotação</string>
+    <string name="alerts_empty_message">Crie a sua primeira regra para um par de moedas ou um mercado de metais preciosos.</string>
     <string name="alerts_free_note">Plano gratuito: 1 alerta push (verificado de 2 em 2 h) e até 2 alertas no dispositivo. O login Dinarly desbloqueará mais.</string>
     <string name="alerts_guest_note">Plano gratuito: alertas push verificados de 2 em 2 horas — um alerta push.</string>
     <string name="alerts_push_fallback">Serviço de push inacessível — alerta guardado no dispositivo.</string>
     <string name="alerts_local_deleted">Alerta eliminado.</string>
     <string name="alerts_local_hint">Os alertas push chegam mesmo com a aplicação fechada — use “Mover para push” abaixo de um alerta.</string>
     <string name="alerts_every">De %1$d em %1$d h</string>
-    <string name="alerts_permission_banner">As notificações estão desativadas para esta aplicação — ative-as para receber alertas de cotação.</string>
+    <string name="alerts_desc_periodic">Resumo periódico de %1$d em %1$d h</string>
+    <string name="alerts_status_monitoring">A monitorizar</string>
+    <string name="alerts_delete_title">Eliminar %1$s / %2$s?</string>
+    <string name="alerts_delete_body">Isto remove a regra. Os seus favoritos mantêm-se na sua vista geral.</string>
+    <string name="alerts_delete_confirm">Eliminar alerta</string>
+    <string name="alerts_perm_body">As suas regras de alerta estão guardadas, mas a entrega está desativada.</string>
+    <string name="alerts_save">Guardar alerta</string>
     <string name="alerts_awaiting">A aguardar a primeira verificação em segundo plano</string>
 
     <!-- ===== FAQ ===== -->

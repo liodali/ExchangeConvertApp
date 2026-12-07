@@ -234,15 +234,18 @@
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_title">تنبيهات الأسعار</string>
     <string name="alerts_header">اختر طريقة التسليم لكل تنبيه: الإشعار من الخادم (يعمل حتى عندما يكون التطبيق مغلقاً) أو الفحص على الجهاز.</string>
-    <string name="alerts_empty_title">لا توجد تنبيهات بعد</string>
-    <string name="alerts_empty_message">تابع زوجاً — إما بالإشعار من خوادمنا أو بالفحص على الجهاز، الاختيار لك.</string>
-    <string name="alerts_new">تنبيه جديد</string>
-    <string name="alerts_add">إضافة تنبيه</string>
+    <string name="alerts_saved_label">التنبيهات المحفوظة</string>
+    <string name="alerts_empty_title">راقب سعراً ما</string>
+    <string name="alerts_empty_message">أنشئ قاعدتك الأولى لزوج عملات أو لسوق معادن نفيسة.</string>
+    <string name="alerts_new">إضافة تنبيه سعر</string>
     <string name="alerts_pick_base">اختر العملة الأساسية</string>
     <string name="alerts_pick_quote">اختر عملة التسعير</string>
+    <string name="alerts_pair_section">زوج العملات</string>
+    <string name="alerts_rule_section">قاعدة الإشعار</string>
     <string name="alerts_delivery">التسليم عبر</string>
     <string name="alerts_delivery_local">على الجهاز</string>
     <string name="alerts_delivery_push">من الخادم</string>
+    <string name="alerts_delivery_note">يعتمد تكرار إشعارات الخادم على مستوى الخدمة، ويعتمد الفحص على الجهاز على توفر العمل في الخلفية.</string>
     <string name="alerts_server_section">إشعارات الخادم</string>
     <string name="alerts_local_section">على الجهاز</string>
     <string name="alerts_mode_section">نبّهني</string>
@@ -251,7 +254,7 @@
     <string name="alerts_mode_on_move">عند التغيّر</string>
     <string name="alerts_threshold">تغيّر ≥ %%</string>
     <string name="alerts_threshold_hint">0.5</string>
-    <string name="alerts_usage">استخدمت %1$d من أصل %2$d تنبيه</string>
+    <string name="alerts_threshold_note">منذ آخر إشعار</string>
     <string name="alerts_free_note">الخطة المجانية: تنبيه واحد بإشعار الخادم (يُفحص كل ساعتين) وما يصل إلى تنبيهين على الجهاز. وسيمنح تسجيل الدخول إلى Dinarly المزيد.</string>
     <string name="alerts_guest_note">الخطة المجانية: تُفحص تنبيهات الخادم كل ساعتين — تنبيه واحد فقط.</string>
     <string name="alerts_push_fallback">خدمة الإشعارات غير متاحة — تم حفظ التنبيه على الجهاز بدلاً من ذلك.</string>
@@ -263,17 +266,28 @@
     <string name="alerts_resumed">تم استئناف %1$s → %2$s.</string>
     <string name="alerts_paused">تم إيقاف %1$s → %2$s مؤقتاً.</string>
     <string name="alerts_local_hint">تصل تنبيهات الخادم حتى عندما يكون التطبيق مغلقاً — استخدم خيار «نقل إلى الخادم» أسفل أي تنبيه.</string>
-    <string name="alerts_pair">%1$s → %2$s</string>
+    <string name="alerts_pair">%1$s / %2$s</string>
+    <string name="alerts_desc_threshold">إشعار بعد تغيّر بنسبة ±%1$s%%</string>
+    <string name="alerts_desc_periodic">ملخص دوري كل %1$d س</string>
     <string name="alerts_every">كل %1$d س</string>
     <string name="alerts_threshold_value">±%1$s%%</string>
+    <string name="alerts_status_monitoring">قيد المراقبة</string>
+    <string name="alerts_status_paused">متوقف مؤقتاً</string>
+    <string name="alerts_delete_title">حذف %1$s / %2$s؟</string>
+    <string name="alerts_delete_body">سيتم إزالة القاعدة. تبقى المفضلة في نظرة عامتك.</string>
+    <string name="alerts_delete_confirm">حذف التنبيه</string>
     <string name="alerts_last_rate">آخر سعر %1$s</string>
-    <string name="alerts_permission_banner">الإشعارات متوقفة لهذا التطبيق — فعّلها لتصلك تنبيهات الأسعار.</string>
+    <string name="alerts_perm_title">الإشعارات متوقفة</string>
+    <string name="alerts_perm_body">قواعد التنبيهات محفوظة، لكن التسليم متوقف.</string>
     <string name="alerts_permission_enable">تفعيل</string>
     <string name="alerts_awaiting">في انتظار أول فحص في الخلفية</string>
     <string name="alerts_notified_at">آخر إشعار %1$s</string>
     <string name="alerts_at_cap">بلغتَ الحد الأقصى للتنبيهات — أزِل واحداً لتضيف آخر.</string>
     <string name="alerts_add_for">إضافة تنبيه سعر لـ %1$s</string>
     <string name="alerts_active_for">تنبيه سعر نشط لـ %1$s</string>
+    <string name="alerts_no_guarantee_title">لا يوجد وقت مضمون للتسليم</string>
+    <string name="alerts_no_guarantee_body">قد تؤثر الأذونات والاتصال وحدود الخلفية في نظام التشغيل على الإشعارات.</string>
+    <string name="alerts_save">حفظ التنبيه</string>
 
     <!-- ===== FAQ ===== -->
     <string name="faq_hero">كيف يمكننا مساعدتك؟</string>

@@ -234,15 +234,18 @@
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_title">Alertas de tasas</string>
     <string name="alerts_header">Elige una entrega por alerta: push del servidor (funciona incluso con la app cerrada) o verificaciones en el dispositivo.</string>
-    <string name="alerts_empty_title">Aún no hay alertas</string>
-    <string name="alerts_empty_message">Sigue un par — con envío desde nuestros servidores o verificación en el dispositivo, tú eliges.</string>
-    <string name="alerts_new">Nueva alerta</string>
-    <string name="alerts_add">Agregar alerta</string>
+    <string name="alerts_saved_label">ALERTAS GUARDADAS</string>
+    <string name="alerts_empty_title">Vigila una tasa</string>
+    <string name="alerts_empty_message">Crea tu primera regla para un par de monedas o un mercado de metales preciosos.</string>
+    <string name="alerts_new">Agregar una alerta de tasa</string>
     <string name="alerts_pick_base">Elegir moneda base</string>
     <string name="alerts_pick_quote">Elegir moneda de cotización</string>
+    <string name="alerts_pair_section">PAR DE MERCADO</string>
+    <string name="alerts_rule_section">REGLA DE NOTIFICACIÓN</string>
     <string name="alerts_delivery">Entregar mediante</string>
     <string name="alerts_delivery_local">En el dispositivo</string>
     <string name="alerts_delivery_push">Push</string>
+    <string name="alerts_delivery_note">La frecuencia push depende del nivel de servicio. Las verificaciones en el dispositivo dependen de la disponibilidad en segundo plano.</string>
     <string name="alerts_server_section">PUSH DEL SERVIDOR</string>
     <string name="alerts_local_section">EN EL DISPOSITIVO</string>
     <string name="alerts_mode_section">Notificarme</string>
@@ -251,7 +254,7 @@
     <string name="alerts_mode_on_move">Por movimiento</string>
     <string name="alerts_threshold">Movimiento ≥ %%</string>
     <string name="alerts_threshold_hint">0.5</string>
-    <string name="alerts_usage">%1$d de %2$d alertas en uso</string>
+    <string name="alerts_threshold_note">Desde la última notificación</string>
     <string name="alerts_free_note">Plan gratuito: 1 alerta push (verificada cada 2 h) más hasta 2 alertas en el dispositivo. El inicio de sesión Dinarly desbloqueará más.</string>
     <string name="alerts_guest_note">Plan gratuito: las alertas push se verifican cada 2 horas — una alerta push.</string>
     <string name="alerts_push_fallback">Servicio push no disponible — alerta guardada en el dispositivo.</string>
@@ -263,17 +266,28 @@
     <string name="alerts_resumed">%1$s → %2$s reanudada.</string>
     <string name="alerts_paused">%1$s → %2$s en pausa.</string>
     <string name="alerts_local_hint">Las alertas push llegan incluso con la app cerrada — usa “Mover a push” bajo una alerta.</string>
-    <string name="alerts_pair">%1$s → %2$s</string>
+    <string name="alerts_pair">%1$s / %2$s</string>
+    <string name="alerts_desc_threshold">Notificar tras un movimiento del ±%1$s%%</string>
+    <string name="alerts_desc_periodic">Resumen periódico cada %1$d h</string>
     <string name="alerts_every">Cada %1$d h</string>
     <string name="alerts_threshold_value">±%1$s%%</string>
+    <string name="alerts_status_monitoring">Monitoreando</string>
+    <string name="alerts_status_paused">En pausa</string>
+    <string name="alerts_delete_title">¿Eliminar %1$s / %2$s?</string>
+    <string name="alerts_delete_body">Esto elimina la regla. Tus favoritos permanecen en tu vista general.</string>
+    <string name="alerts_delete_confirm">Eliminar alerta</string>
     <string name="alerts_last_rate">Última tasa %1$s</string>
-    <string name="alerts_permission_banner">Las notificaciones están desactivadas para esta app — actívalas para recibir alertas de tasas.</string>
+    <string name="alerts_perm_title">Notificaciones desactivadas</string>
+    <string name="alerts_perm_body">Tus reglas de alertas están guardadas, pero la entrega está desactivada.</string>
     <string name="alerts_permission_enable">Activar</string>
     <string name="alerts_awaiting">Esperando la primera verificación en segundo plano</string>
     <string name="alerts_notified_at">Última notificación %1$s</string>
     <string name="alerts_at_cap">Límite de alertas alcanzado — quita una para agregar otra.</string>
     <string name="alerts_add_for">Agregar alerta de tasa para %1$s</string>
     <string name="alerts_active_for">Alerta de tasa activa para %1$s</string>
+    <string name="alerts_no_guarantee_title">Sin tiempo de entrega garantizado</string>
+    <string name="alerts_no_guarantee_body">Permisos, conectividad y límites en segundo plano del sistema pueden afectar las notificaciones.</string>
+    <string name="alerts_save">Guardar alerta</string>
 
     <!-- ===== FAQ ===== -->
     <string name="faq_hero">¿Cómo podemos ayudarte?</string>

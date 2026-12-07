@@ -234,15 +234,18 @@
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_title">Kursalarme</string>
     <string name="alerts_header">Wählen Sie pro Alarm eine Zustellungsart: Server-Push (funktioniert auch bei geschlossener App) oder Prüfung auf dem Gerät.</string>
-    <string name="alerts_empty_title">Noch keine Alarme</string>
-    <string name="alerts_empty_message">Verfolgen Sie ein Paar — per Push von unseren Servern oder auf dem Gerät geprüft, ganz wie Sie möchten.</string>
-    <string name="alerts_new">Neuer Alarm</string>
-    <string name="alerts_add">Alarm hinzufügen</string>
+    <string name="alerts_saved_label">GESPEICHERTE ALARME</string>
+    <string name="alerts_empty_title">Behalten Sie einen Kurs im Blick</string>
+    <string name="alerts_empty_message">Erstellen Sie Ihre erste Regel für ein Währungspaar oder einen Edelmetallmarkt.</string>
+    <string name="alerts_new">Kursalarm hinzufügen</string>
     <string name="alerts_pick_base">Basiswährung wählen</string>
     <string name="alerts_pick_quote">Quotenwährung wählen</string>
+    <string name="alerts_pair_section">MARKTPAAR</string>
+    <string name="alerts_rule_section">BENACHRICHTIGUNGSREGEL</string>
     <string name="alerts_delivery">Zustellung über</string>
     <string name="alerts_delivery_local">Auf dem Gerät</string>
     <string name="alerts_delivery_push">Push</string>
+    <string name="alerts_delivery_note">Das Push-Intervall hängt von der Dienststufe ab. Geräteprüfungen hängen von der Hintergrundverfügbarkeit ab.</string>
     <string name="alerts_server_section">SERVER-PUSH</string>
     <string name="alerts_local_section">AUF DEM GERÄT</string>
     <string name="alerts_mode_section">Benachrichtigen</string>
@@ -251,7 +254,7 @@
     <string name="alerts_mode_on_move">Bei Schwankung</string>
     <string name="alerts_threshold">Bewegung ≥ %%</string>
     <string name="alerts_threshold_hint">0.5</string>
-    <string name="alerts_usage">%1$d von %2$d Alarmen belegt</string>
+    <string name="alerts_threshold_note">Seit der letzten Benachrichtigung</string>
     <string name="alerts_free_note">Kostenloser Plan: 1 Push-Alarm (Prüfung alle 2 Std.) plus bis zu 2 Alarme auf dem Gerät. Der Dinarly-Login schaltet mehr frei.</string>
     <string name="alerts_guest_note">Kostenloser Plan: Push-Alarme werden alle 2 Stunden geprüft — ein Push-Alarm.</string>
     <string name="alerts_push_fallback">Push-Dienst nicht erreichbar — Alarm stattdessen auf dem Gerät gespeichert.</string>
@@ -263,17 +266,28 @@
     <string name="alerts_resumed">%1$s → %2$s fortgesetzt.</string>
     <string name="alerts_paused">%1$s → %2$s pausiert.</string>
     <string name="alerts_local_hint">Push-Alarme kommen auch bei geschlossener App an — nutzen Sie „Auf Push umstellen“ unter einem Alarm.</string>
-    <string name="alerts_pair">%1$s → %2$s</string>
+    <string name="alerts_pair">%1$s / %2$s</string>
+    <string name="alerts_desc_threshold">Benachrichtigung nach einer Bewegung von ±%1$s%%</string>
+    <string name="alerts_desc_periodic">Zusammenfassung alle %1$d Std.</string>
     <string name="alerts_every">Alle %1$d Std.</string>
     <string name="alerts_threshold_value">±%1$s%%</string>
+    <string name="alerts_status_monitoring">Wird überwacht</string>
+    <string name="alerts_status_paused">Pausiert</string>
+    <string name="alerts_delete_title">%1$s / %2$s löschen?</string>
+    <string name="alerts_delete_body">Damit wird die Regel entfernt. Ihre Favoriten bleiben in Ihrer Übersicht.</string>
+    <string name="alerts_delete_confirm">Alarm löschen</string>
     <string name="alerts_last_rate">Letzter Kurs %1$s</string>
-    <string name="alerts_permission_banner">Benachrichtigungen sind für diese App deaktiviert — aktivieren Sie sie, um Kursalarme zu erhalten.</string>
+    <string name="alerts_perm_title">Benachrichtigungen sind deaktiviert</string>
+    <string name="alerts_perm_body">Ihre Alarmregeln sind gespeichert, aber die Zustellung ist aus.</string>
     <string name="alerts_permission_enable">Aktivieren</string>
     <string name="alerts_awaiting">Warten auf erste Hintergrundprüfung</string>
     <string name="alerts_notified_at">Letzte Benachrichtigung %1$s</string>
     <string name="alerts_at_cap">Alarmlimit erreicht — entfernen Sie einen Alarm, um einen weiteren hinzuzufügen.</string>
     <string name="alerts_add_for">Kursalarm für %1$s hinzufügen</string>
     <string name="alerts_active_for">Kursalarm für %1$s aktiv</string>
+    <string name="alerts_no_guarantee_title">Keine garantierte Zustellzeit</string>
+    <string name="alerts_no_guarantee_body">Berechtigungen, Verbindung und Hintergrundlimits des Systems können Benachrichtigungen beeinflussen.</string>
+    <string name="alerts_save">Alarm speichern</string>
 
     <!-- ===== FAQ ===== -->
     <string name="faq_hero">Wie können wir Ihnen behilflich sein?</string>
