@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dali.hamza.shared.data.CurrenciesCatalog
+import dali.hamza.shared.data.favourites.FavouritePair
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.ui.components.BentoCard
 import dali.hamza.shared.ui.components.CurrencyPickerSheet
@@ -51,6 +52,7 @@ import dali.hamza.shared.ui.components.ledgerNavClearance
 import dali.hamza.shared.ui.icons.Icons
 import dali.hamza.shared.ui.icons.outlined.ChevronRight
 import dali.hamza.shared.ui.icons.outlined.Star
+import dali.hamza.shared.ui.icons.outlined.StarOutline
 import dali.hamza.shared.ui.icons.outlined.Sync
 import dali.hamza.shared.ui.theme.LedgerColors
 import dali.hamza.shared.ui.theme.LedgerNumeric
@@ -101,10 +103,17 @@ private const val UNKNOWN = "—"
 fun RatesScreen(
     viewModel: RatesViewModel,
     currencies: List<Currency>,
-    favourites: List<String>,
+    /** Favourite pairs — the filter pill and the row stars read these. */
+    favourites: List<FavouritePair>,
     username: String,
     /** The stored market base — only seeds this screen, never written back. */
     initialBase: String?,
+    /**
+     * Star toggle: (pair, shouldNowBeFavourite). The screen never writes
+     * storage — the shell resolves the pair against the favourites
+     * repository (this screen's explicit base, not Home's market base).
+     */
+    onToggleFavourite: (FavouritePair, Boolean) -> Unit = { _, _ -> },
     onOpenPair: (base: String, quote: String) -> Unit,
     onOpenMetals: () -> Unit,
 ) {
@@ -253,6 +262,11 @@ fun RatesScreen(
                                 quote = quote,
                                 showDivider = index < visible.lastIndex,
                                 onClick = { onOpenPair(state.base, quote.code) },
+                                onToggleFavourite = {
+                                    // the VM resolves the explicit pair from
+                                    // ITS base; the shell does the storage write
+                                    viewModel.toggleFavourite(quote, onToggleFavourite)
+                                },
                             )
                         }
                     }
@@ -359,7 +373,12 @@ private fun TableHeader(base: String) {
 }
 
 @Composable
-private fun RateRow(quote: RatesQuote, showDivider: Boolean, onClick: () -> Unit) {
+private fun RateRow(
+    quote: RatesQuote,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    onToggleFavourite: () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -405,6 +424,16 @@ private fun RateRow(quote: RatesQuote, showDivider: Boolean, onClick: () -> Unit
                         change < 0 -> LedgerColors.Error
                         else -> LedgerColors.Green
                     },
+                )
+            }
+            // favourite star: toggles THE pair (explicit base + quote) —
+            // filled gold when favourited, outline when not
+            IconButton(onClick = onToggleFavourite) {
+                Icon(
+                    imageVector = if (quote.isFavourite) Icons.Outlined.Star else Icons.Outlined.StarOutline,
+                    contentDescription = stringResource(Res.string.rates_favourite_desc, quote.code),
+                    tint = if (quote.isFavourite) LedgerColors.Gold else LedgerColors.TextMuted,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

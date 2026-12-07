@@ -69,6 +69,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dali.hamza.shared.common.nowMillis
 import dali.hamza.shared.data.CurrenciesCatalog
+import dali.hamza.shared.data.favourites.FavouritePair
+import dali.hamza.shared.data.favourites.FavouritesRepository
 import dali.hamza.shared.data.storage.createSessionStorage
 import dali.hamza.shared.domain.repository.IRepository
 import dali.hamza.shared.ui.MetalRouteHolder
@@ -194,9 +196,14 @@ fun GlassSandboxApp(
                     ?: dali.hamza.shared.platform.createWidgetsHostBridge(),
             )
         }
-        var marketPreferences by remember {
-            mutableStateOf(sessionStore?.getMarketPreferences().orEmpty())
+        // favourites (Phase 4): the same reactive repository the production
+        // shell observes
+        val favouritesRepository = remember {
+            koin.get<FavouritesRepository>() ?: sessionStore?.let { FavouritesRepository(it) }
         }
+        val favouritePairs =
+            favouritesRepository?.favourites?.collectAsState()?.value ?: emptyList()
+
 
         // ---- sandbox-simulated host conditions ------------------------------
         // Same keyboard dismissal as production: a focus sink + tap-to-hide,
@@ -288,12 +295,18 @@ fun GlassSandboxApp(
                                 rateAlertsViewModel = rateAlertsViewModel,
                                 widgetsViewModel = widgetsViewModel,
                                 sharedState = sharedState,
-                                marketPreferences = marketPreferences,
+                                favouritePairs = favouritePairs,
                                 chartStyle = chartStyle,
                                 onThemeModeChanged = { themeMode = it },
                                 onColorPaletteChanged = { colorPalette = it },
                                 onChartStyleChanged = { chartStyle = it },
-                                onMarketPreferencesChanged = { marketPreferences = it },
+                                onToggleFavourite = { pair, add ->
+                                    if (add) {
+                                        favouritesRepository?.add(pair)
+                                    } else {
+                                        favouritesRepository?.remove(pair)
+                                    }
+                                },
                                 onOpenPair = { base, quote ->
                                     historyPairOverride = base to quote
                                     navController.navigate(Routes.HISTORY)
@@ -388,12 +401,12 @@ private fun SandboxNavHost(
     rateAlertsViewModel: RateAlertsViewModel,
     widgetsViewModel: WidgetsViewModel,
     sharedState: SharedUiState,
-    marketPreferences: List<String>,
+    favouritePairs: List<FavouritePair>,
     chartStyle: LedgerChartStyle,
     onThemeModeChanged: (LedgerThemeMode) -> Unit,
     onColorPaletteChanged: (LedgerColorPalette) -> Unit,
     onChartStyleChanged: (LedgerChartStyle) -> Unit,
-    onMarketPreferencesChanged: (List<String>) -> Unit,
+    onToggleFavourite: (FavouritePair, Boolean) -> Unit,
     onOpenPair: (base: String, quote: String) -> Unit,
 ) {
     val pop: () -> Unit = { navController.popBackStack() }
@@ -407,7 +420,10 @@ private fun SandboxNavHost(
             Canvas {
                 HomeScreen(
                     viewModel = viewModel,
-                    marketPreferences = marketPreferences,
+                    marketPreferences = favouritePairs
+                        .filter { it.base == sharedState.marketBase.ifEmpty { "USD" } }
+                        .map { it.quote }
+                        .take(3),
                     chartStyle = chartStyle,
                     homeViewModel = homeViewModel,
                     onOpenConverter = { navController.selectRoot(PrimaryDestination.CONVERT) },
@@ -436,9 +452,10 @@ private fun SandboxNavHost(
                 RatesScreen(
                     viewModel = ratesViewModel,
                     currencies = sharedState.currencies,
-                    favourites = marketPreferences,
+                    favourites = favouritePairs,
                     username = sharedState.username,
                     initialBase = sharedState.marketBase.takeIf { it.isNotEmpty() },
+                    onToggleFavourite = onToggleFavourite,
                     onOpenPair = onOpenPair,
                     onOpenMetals = { push(Routes.METALS) },
                 )
@@ -463,7 +480,6 @@ private fun SandboxNavHost(
                     showSupportEntry = mode == LedgerWindowMode.COMPACT,
                     currencies = sharedState.currencies,
                     baseCurrency = sharedState.marketBase.takeIf { it.isNotEmpty() },
-                    onMarketPreferencesChanged = onMarketPreferencesChanged,
                     onBaseCurrencyChanged = viewModel::selectMarketBase,
                     onUsernameChanged = viewModel::onUsernameChanged,
                     onThemeModeChanged = onThemeModeChanged,

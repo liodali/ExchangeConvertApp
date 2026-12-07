@@ -98,6 +98,21 @@ class IosSessionStorage : ISessionStorage {
         defaults.setObject(codes.joinToString(","), forKey = KEY_MARKET_PREFERENCES)
     }
 
+    override fun getFavouriteMarkets(): String? =
+        defaults.stringForKey(KEY_FAVOURITE_MARKETS)
+
+    override fun setFavouriteMarkets(json: String) {
+        defaults.setObject(json, forKey = KEY_FAVOURITE_MARKETS)
+    }
+
+    // boolForKey answers NO for absent keys, which IS the default here
+    override fun getOnboardingComplete(): Boolean =
+        defaults.boolForKey(KEY_ONBOARDING_COMPLETE)
+
+    override fun setOnboardingComplete(value: Boolean) {
+        defaults.setBool(value, forKey = KEY_ONBOARDING_COMPLETE)
+    }
+
     override fun getThemeMode(): String =
         defaults.stringForKey(KEY_THEME_MODE) ?: "dark"
 
@@ -173,6 +188,8 @@ class IosSessionStorage : ISessionStorage {
         const val KEY_NOTIFICATIONS = "notifications_enabled"
         const val KEY_DEFAULT_PAIR = "default_pair"
         const val KEY_MARKET_PREFERENCES = "market_preferences"
+        const val KEY_FAVOURITE_MARKETS = "favourite_markets"
+        const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_COLOR_PALETTE = "color_palette"
         const val KEY_CHART_STYLE = "chart_style"

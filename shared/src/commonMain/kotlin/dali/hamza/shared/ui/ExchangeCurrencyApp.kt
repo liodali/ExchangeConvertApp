@@ -60,6 +60,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dali.hamza.shared.data.favourites.FavouritePair
+import dali.hamza.shared.data.favourites.FavouritesRepository
+import dali.hamza.shared.data.favourites.onboardingComplete
 import dali.hamza.shared.data.storage.createSessionStorage
 import dali.hamza.shared.domain.repository.IRepository
 import dali.hamza.shared.platform.BiometricAuthenticator
@@ -259,11 +262,21 @@ fun ExchangeCurrencyApp(
         val locked = lockEnabled && !unlocked
 
         // ---- market-overview onboarding (first launch) ---------------------
-        // empty preferences = the user never completed the market selection
-        var marketPreferences by remember {
-            mutableStateOf(sessionStore?.getMarketPreferences().orEmpty())
+        // explicit completion flag (Phase 4): an intentionally emptied
+        // favourites list must not reopen onboarding; the legacy non-empty
+        // slot list keeps upgrading installs out of it
+        var onboarded by remember {
+            mutableStateOf(sessionStore?.let { onboardingComplete(it) } ?: false)
         }
-        var onboarded by remember { mutableStateOf(marketPreferences.isNotEmpty()) }
+        // favourites (Phase 4): ONE reactive source behind Home, Rates and
+        // Account — the repository owns the state, the shell only observes
+        // (the old one-shot slot read went stale after in-place edits)
+        val favouritesRepository = remember {
+            KoinPlatform.getKoin()?.get<FavouritesRepository>()
+                ?: sessionStore?.let { FavouritesRepository(it) }
+        }
+        val favouritePairs =
+            favouritesRepository?.favourites?.collectAsState()?.value ?: emptyList()
         val sharedState by viewModel.state.collectAsState()
 
         // Canvas for BOTH branches: the onboarding branch has no app
@@ -297,13 +310,17 @@ fun ExchangeCurrencyApp(
                         accountViewModel.rename(name)
                         viewModel.onUsernameChanged(name)
                     }
-                    // Persist AND refresh the AccountViewModel snapshot: it is
-                    // created at first composition — before onboarding runs —
-                    // so its cached marketPreferences would otherwise stay
-                    // empty, and Account would show (and rebuild from) the
-                    // stale list instead of this selection.
+                    // favourites (Phase 4): the selection becomes explicit
+                    // pairs in the base's direction; the completion flag
+                    // keeps a later emptied list from reopening onboarding.
+                    favouritesRepository?.replaceAll(
+                        codes.filter { it != baseCode }.map { FavouritePair(baseCode, it) },
+                    )
+                    sessionStore?.setOnboardingComplete(true)
+                    // legacy slot list stays written for rollback — widgets
+                    // and pre-Phase-4 builds read the key; favourites never
+                    // touch it
                     accountViewModel.replaceMarketPreferences(codes)
-                    marketPreferences = codes
                     // apply the chosen base: persists it and refetches all
                     // rates quoted against the new base
                     viewModel.selectMarketBase(baseCode)
@@ -347,7 +364,15 @@ fun ExchangeCurrencyApp(
                     PageCanvas {
                     HomeScreen(
                         viewModel = viewModel,
-                        marketPreferences = marketPreferences,
+                        // Home keeps its code-list contract: the featured
+                        // subset = favourite quotes against the MARKET base,
+                        // in order, capped at the dashboard's three cards
+                        // (the full watchlist lives in Account and Rates).
+                        // Empty favourites still fall back to the top rates.
+                        marketPreferences = favouritePairs
+                            .filter { it.base == sharedState.marketBase.ifEmpty { "USD" } }
+                            .map { it.quote }
+                            .take(3),
                         chartStyle = chartStyle,
                         homeViewModel = remember {
                             KoinPlatform.getKoin()?.get<HomeViewModel>()
@@ -412,7 +437,6 @@ fun ExchangeCurrencyApp(
                         showSupportEntry = mode == LedgerWindowMode.COMPACT,
                         currencies = sharedState.currencies,
                         baseCurrency = sharedState.marketBase.takeIf { it.isNotEmpty() },
-                        onMarketPreferencesChanged = { marketPreferences = it },
                         onBaseCurrencyChanged = viewModel::selectMarketBase,
                         onUsernameChanged = viewModel::onUsernameChanged,
                         onThemeModeChanged = { themeMode = it },
@@ -441,9 +465,19 @@ fun ExchangeCurrencyApp(
                     RatesScreen(
                         viewModel = ratesViewModel,
                         currencies = sharedState.currencies,
-                        favourites = marketPreferences,
+                        // favourites as explicit pairs — the row star toggles
+                        // THE PAIR (this screen's explicit base, never Home's
+                        // market base); the write lands in the repository
+                        favourites = favouritePairs,
                         username = sharedState.username,
                         initialBase = sharedState.marketBase.takeIf { it.isNotEmpty() },
+                        onToggleFavourite = { pair, add ->
+                            if (add) {
+                                favouritesRepository?.add(pair)
+                            } else {
+                                favouritesRepository?.remove(pair)
+                            }
+                        },
                         // A row opens that pair's price history. Browsing never
                         // records a conversion and never touches the converter pair.
                         onOpenPair = { base, quote ->

@@ -55,6 +55,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +96,8 @@ import dali.hamza.shared.ui.theme.LedgerThemeMode
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.domain.models.DataTier
 import dali.hamza.shared.ui.viewmodel.AccountViewModel
+import dali.hamza.shared.data.favourites.FavouritePair
+import dali.hamza.shared.data.storage.DEFAULT_CURRENCY
 import dali.hamza.shared.platform.applyLanguageOverride
 import dali.hamza.shared.ui.components.LanguagePickerSheet
 import dali.hamza.shared.ui.components.endonymFor
@@ -144,7 +147,6 @@ import echangecurrencyapp.shared.generated.resources.acct_log_out
 import echangecurrencyapp.shared.generated.resources.acct_login
 import echangecurrencyapp.shared.generated.resources.acct_market_pick
 import echangecurrencyapp.shared.generated.resources.acct_market_section
-import echangecurrencyapp.shared.generated.resources.acct_market_slot
 import echangecurrencyapp.shared.generated.resources.acct_mode_dark
 import echangecurrencyapp.shared.generated.resources.acct_mode_light
 import echangecurrencyapp.shared.generated.resources.acct_mode_system
@@ -192,7 +194,6 @@ fun AccountScreen(
     showSupportEntry: Boolean = true,
     currencies: List<Currency> = emptyList(),
     baseCurrency: String? = null,
-    onMarketPreferencesChanged: (List<String>) -> Unit = {},
     onBaseCurrencyChanged: (String) -> Unit = {},
     onUsernameChanged: (String) -> Unit = {},
     onThemeModeChanged: (LedgerThemeMode) -> Unit = {},
@@ -205,9 +206,11 @@ fun AccountScreen(
     var showEditDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
-    var marketSlot by remember { mutableStateOf<Int?>(null) }
     var addingMarket by remember { mutableStateOf(false) }
     var pickingBase by remember { mutableStateOf(false) }
+    // favourites (Phase 4): the single reactive source — the screen observes
+    // the repository flow, no echo-back to the shell
+    val favourites by viewModel.favourites.collectAsState()
     val isSovereign = viewModel.dataTier == DataTier.SOVEREIGN
     val biometricAuthenticator = remember {
         org.koin.mp.KoinPlatform.getKoin()?.get<dali.hamza.shared.platform.BiometricAuthenticator>()
@@ -253,7 +256,7 @@ fun AccountScreen(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
-                // ============ Market preferences (dashboard cards) ============
+                // ============ Favourite markets (dashboard cards) ============
                 BentoCard(modifier = Modifier.weight(1f)) {
                     SectionLabel(stringResource(Res.string.acct_market_section))
                     Spacer(Modifier.height(16.dp))
@@ -266,30 +269,26 @@ fun AccountScreen(
                             value = baseCurrency ?: "—",
                             onClick = { pickingBase = true },
                         )
-                        // market slots — long-press drag to reorder (persisted;
-                        // mirrors the Home dashboard card drag); swipe a row to
-                        // delete (kept: the last remaining market is not
-                        // dismissible)
+                        // favourite pairs (Phase 4) — long-press drag to
+                        // reorder (mirrors the Home dashboard cards); swipe a
+                        // row to remove it. The list is unbounded: no slot
+                        // cap, and the last favourite IS dismissible (the
+                        // completion flag keeps an emptied watchlist from
+                        // reopening onboarding). Removing a favourite never
+                        // touches its alerts.
                         ReorderableColumn(
-                            items = viewModel.marketPreferences,
-                            key = { it },
-                            onMove = { from, to ->
-                                viewModel.moveMarketPreference(from, to)
-                                onMarketPreferencesChanged(viewModel.marketPreferences)
-                            },
+                            items = favourites,
+                            key = { it.key },
+                            onMove = { from, to -> viewModel.moveFavourite(from, to) },
                             spacing = 16.dp,
-                        ) { code, _ ->
-                            key(code) {
-                            val slot = viewModel.marketPreferences.indexOf(code)
-                            val name = currencies
-                                .firstOrNull { it.name == code }?.fullCountryName
+                        ) { pair, _ ->
+                            key(pair.key) {
+                            val quoteName = currencies
+                                .firstOrNull { it.name == pair.quote }?.fullCountryName
                             val dismissState = rememberSwipeToDismissBoxState(
                                 confirmValueChange = { value ->
-                                    if (value == SwipeToDismissBoxValue.EndToStart &&
-                                        viewModel.marketPreferences.size > 1
-                                    ) {
-                                        viewModel.removeMarketPreference(code)
-                                        onMarketPreferencesChanged(viewModel.marketPreferences)
+                                    if (value == SwipeToDismissBoxValue.EndToStart) {
+                                        viewModel.removeFavourite(pair)
                                         true
                                     } else {
                                         false
@@ -299,7 +298,7 @@ fun AccountScreen(
                             SwipeToDismissBox(
                                 state = dismissState,
                                 enableDismissFromStartToEnd = false,
-                                enableDismissFromEndToStart = viewModel.marketPreferences.size > 1,
+                                enableDismissFromEndToStart = true,
                                 backgroundContent = {
                                     Row(
                                         horizontalArrangement = Arrangement.End,
@@ -320,24 +319,20 @@ fun AccountScreen(
                                 },
                             ) {
                                 LedgerListRow(
-                                    label = stringResource(Res.string.acct_market_slot) + " 0${slot + 1}" +
-                                        (name?.let { " · $it" } ?: ""),
-                                    value = code,
-                                    onClick = { marketSlot = slot },
+                                    label = (quoteName ?: pair.quote),
+                                    value = pair.display,
                                 )
                             }
                             }
                         }
-                        // add-market row — visible whenever a slot is free
-                        // (after a swipe-delete or from the start with < 3);
-                        // same full-width button style as the Widgets screen
-                        if (viewModel.marketPreferences.size < 3) {
-                            LedgerButton(
-                                text = stringResource(Res.string.acct_add_market),
-                                onClick = { addingMarket = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        // add-market row — always available, the favourites
+                        // list is uncapped (same full-width button style as
+                        // the Widgets screen)
+                        LedgerButton(
+                            text = stringResource(Res.string.acct_add_market),
+                            onClick = { addingMarket = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         // alerts and saved calculations sit with the markets
                         // they watch (Option C: reachable from Home and Account)
                         LedgerListRow(
@@ -715,55 +710,27 @@ fun AccountScreen(
             onDismiss = { pickingBase = false },
             onCurrencySelected = { currency ->
                 pickingBase = false
-                // the base can never be one of the markets: displace any
-                // market equal to the new base with a fallback major
-                val current = viewModel.marketPreferences
-                val next = current.map { code ->
-                    if (code == currency.name) {
-                        fallbackMarketMajor(exclude = current + currency.name)
-                    } else {
-                        code
-                    }
-                }.toMutableList()
-                while (next.size < 3) {
-                    next.add(fallbackMarketMajor(exclude = next + currency.name))
-                }
-                if (next != current) {
-                    viewModel.replaceMarketPreferences(next)
-                    onMarketPreferencesChanged(viewModel.marketPreferences)
-                }
+                // favourites are explicit pairs — a base change re-points the
+                // dashboard, it never rewrites the saved watchlist
                 onBaseCurrencyChanged(currency.name)
             },
         )
     }
 
-    marketSlot?.let { slot ->
-        val others = viewModel.marketPreferences.filterIndexed { index, _ -> index != slot }
-        CurrencyPickerSheet(
-            visible = true,
-            currencies = currencies.filter {
-                it.name != baseCurrency && it.name !in others
-            },
-            title = stringResource(Res.string.acct_market_pick),
-            onDismiss = { marketSlot = null },
-            onCurrencySelected = { currency ->
-                viewModel.updateMarketPreference(slot, currency.name)
-                onMarketPreferencesChanged(viewModel.marketPreferences)
-            },
-        )
-    }
-
     if (addingMarket) {
+        val favouriteBase = baseCurrency ?: DEFAULT_CURRENCY
+        val favouritedQuotes = favourites
+            .filter { pair -> pair.base == favouriteBase }
+            .map { pair -> pair.quote }
         CurrencyPickerSheet(
             visible = true,
-            currencies = currencies.filter {
-                it.name != baseCurrency && it.name !in viewModel.marketPreferences
+            currencies = currencies.filter { currency ->
+                currency.name != favouriteBase && currency.name !in favouritedQuotes
             },
             title = stringResource(Res.string.acct_market_pick),
             onDismiss = { addingMarket = false },
             onCurrencySelected = { currency ->
-                viewModel.addMarketPreference(currency.name)
-                onMarketPreferencesChanged(viewModel.marketPreferences)
+                viewModel.addFavourite(FavouritePair(favouriteBase, currency.name))
                 addingMarket = false
             },
         )
@@ -1062,11 +1029,6 @@ private fun EditNameDialog(
         }
     }
 }
-
-/** First design major that isn't excluded (base-chasing backfill). */
-private fun fallbackMarketMajor(exclude: List<String>): String =
-    listOf("EUR", "GBP", "MAD", "JPY", "CHF", "CAD").firstOrNull { it !in exclude }
-        ?: "EUR"
 
 /** Localized "JUST NOW" / "4M AGO" footer label (was VM-formatted copy). */
 @Composable

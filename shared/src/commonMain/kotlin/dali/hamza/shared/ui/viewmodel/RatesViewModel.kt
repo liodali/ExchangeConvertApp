@@ -2,6 +2,7 @@ package dali.hamza.shared.ui.viewmodel
 
 import dali.hamza.shared.common.DateUtils
 import dali.hamza.shared.common.nowMillis
+import dali.hamza.shared.data.favourites.FavouritePair
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.domain.models.MyResponse
 import dali.hamza.shared.domain.repository.IRepository
@@ -53,18 +54,34 @@ class RatesViewModel(private val repository: IRepository) {
     /** Cancels the in-flight load so a base switch cannot race an older one. */
     private var loadJob: Job? = null
 
+    /** Pair keys ("BASE/QUOTE") currently favourited — direction matters. */
     private var favourites: Set<String> = emptySet()
     private var names: Map<String, String> = emptyMap()
 
     private val _state = MutableStateFlow(RatesUiState())
     val state: StateFlow<RatesUiState> = _state.asStateFlow()
 
-    /** Codes shown as favourites (today: the market-preference slots). */
-    fun setFavourites(codes: List<String>) {
-        val next = codes.toSet()
+    /**
+     * Favourites as explicit pairs. A row is favourite when ITS pair (this
+     * screen's selected base + the quote) is in the set — switching the base
+     * must never leak a favourite from another base.
+     */
+    fun setFavourites(pairs: List<FavouritePair>) {
+        val next = pairs.map { it.key }.toSet()
         if (next == favourites) return
         favourites = next
         rebind()
+    }
+
+    /**
+     * Star toggle from a quote row. This ViewModel stays storage-free: it
+     * resolves the EXPLICIT pair from its own selected base (never Home's
+     * market base) and hands the requested next state to [onResult] — the
+     * shell wires that to the favourites repository. Browsing still never
+     * writes the market base or the converter pair.
+     */
+    fun toggleFavourite(quote: RatesQuote, onResult: (FavouritePair, Boolean) -> Unit) {
+        onResult(FavouritePair(_state.value.base, quote.code), !quote.isFavourite)
     }
 
     /** Localised display names from the shared catalog. */
@@ -106,10 +123,11 @@ class RatesViewModel(private val repository: IRepository) {
         val currentFavourites = favourites
         val currentNames = names
         _state.update { state ->
+            val base = state.base
             state.copy(
                 quotes = state.quotes.map { quote ->
                     quote.copy(
-                        isFavourite = quote.code in currentFavourites,
+                        isFavourite = "$base/${quote.code}" in currentFavourites,
                         name = currentNames[quote.code] ?: quote.code,
                     )
                 },
@@ -137,7 +155,7 @@ class RatesViewModel(private val repository: IRepository) {
                                 name = currentNames[row.name] ?: row.name,
                                 rate = row.rate,
                                 changePercent = deltas[row.name],
-                                isFavourite = row.name in currentFavourites,
+                                isFavourite = "$base/${row.name}" in currentFavourites,
                             )
                         }
                     _state.update {

@@ -1,5 +1,6 @@
 package dali.hamza.shared.platform
 
+import dali.hamza.shared.data.favourites.readFavouritePairs
 import dali.hamza.shared.data.storage.ISessionStorage
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -54,13 +55,19 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
         }.distinct()
     }
 
-    /** Market-preference pairs for the iOS grid widget (App Group). */
+    /** Favourite pairs for the iOS grid widget (App Group). */
     private fun exportMarketPairs() {
         val koin = org.koin.mp.KoinPlatform.getKoin() ?: return
         val storage = runCatching { koin.get<ISessionStorage>() }.getOrNull() ?: return
         val base = storage.getCurrency().ifBlank { "USD" }
-        val pairs = storage.getMarketPreferences().filter { it != base }.take(3)
-            .map { "$base/$it" }
+        // favourites first (Phase 4); legacy slots keep pre-favourites
+        // installs working — capped like the shared repository's grid
+        val quotes = readFavouritePairs(storage)
+            ?.filter { it.base == base }
+            ?.map { it.quote }
+            ?.take(3)
+            ?: storage.getMarketPreferences().filter { it != base }
+        val pairs = quotes.map { "$base/$it" }
         val defaults = NSUserDefaults(suiteName = APP_GROUP) ?: return
         runCatching {
             defaults.setObject(

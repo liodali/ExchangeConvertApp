@@ -90,6 +90,20 @@ class AndroidSessionStorage(context: Context) : ISessionStorage {
             .apply()
     }
 
+    override fun getFavouriteMarkets(): String? =
+        preferences.getString(KEY_FAVOURITE_MARKETS, null)
+
+    override fun setFavouriteMarkets(json: String) {
+        preferences.edit().putString(KEY_FAVOURITE_MARKETS, json).apply()
+    }
+
+    override fun getOnboardingComplete(): Boolean =
+        preferences.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+
+    override fun setOnboardingComplete(value: Boolean) {
+        preferences.edit().putBoolean(KEY_ONBOARDING_COMPLETE, value).apply()
+    }
+
     override fun getThemeMode(): String =
         preferences.getString(KEY_THEME_MODE, "dark") ?: "dark"
 
@@ -163,6 +177,8 @@ class AndroidSessionStorage(context: Context) : ISessionStorage {
         const val KEY_BIOMETRIC_UNLOCK = "biometric_unlock"
         const val KEY_LAST_PUSH_TOKEN = "last_push_token"
         const val KEY_MARKET_PREFERENCES = "market_preferences"
+        const val KEY_FAVOURITE_MARKETS = "favourite_markets"
+        const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_COLOR_PALETTE = "color_palette"
         const val KEY_CHART_STYLE = "chart_style"
