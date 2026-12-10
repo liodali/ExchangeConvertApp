@@ -100,6 +100,7 @@ import dali.hamza.shared.ui.screens.ConverterCurrencyScreen
 import dali.hamza.shared.ui.screens.HomeScreen
 import dali.hamza.shared.ui.screens.OnboardingScreen
 import dali.hamza.shared.ui.screens.RatesScreen
+import dali.hamza.shared.ui.viewmodel.GoldViewModel
 import dali.hamza.shared.ui.viewmodel.HomeViewModel
 import dali.hamza.shared.ui.viewmodel.RateAlertsViewModel
 import dali.hamza.shared.ui.viewmodel.RatesViewModel
@@ -253,6 +254,21 @@ fun ExchangeCurrencyApp(
                         ?: error("initSharedKoin() must run before ExchangeCurrencyApp()")
                 )
         }
+        // Home's card + Gold state must survive root switches: a remember
+        // INSIDE root(HOME) dies with the destination, and Koin holds
+        // factories — so a fresh GoldViewModel refetched (and visibly
+        // repainted) the Gold section on every return to Home. Hoisted
+        // here, next to the other screen ViewModels, HomeViewModel's
+        // already-loaded cache and GoldViewModel's freshness check skip
+        // the refetch instead of flashing a spinner.
+        val homeViewModel = remember {
+            KoinPlatform.getKoin()?.get<HomeViewModel>()
+                ?: HomeViewModel(
+                    KoinPlatform.getKoin()?.get<IRepository>()
+                        ?: error("initSharedKoin() must run first")
+                )
+        }
+        val goldViewModel = remember { KoinPlatform.getKoin()?.get<GoldViewModel>() }
 
         // ---- biometric app lock (guest & sovereign; off by default) --------
         val authenticator = remember { dali.hamza.shared.platform.createBiometricAuthenticator() }
@@ -374,13 +390,8 @@ fun ExchangeCurrencyApp(
                             .map { it.quote }
                             .take(3),
                         chartStyle = chartStyle,
-                        homeViewModel = remember {
-                            KoinPlatform.getKoin()?.get<HomeViewModel>()
-                                ?: HomeViewModel(
-                                    KoinPlatform.getKoin()?.get<IRepository>()
-                                        ?: error("initSharedKoin() must run first")
-                                )
-                        },
+                        homeViewModel = homeViewModel,
+                        goldViewModel = goldViewModel,
                         onOpenConverter = { selectRoot(PrimaryDestination.CONVERT) },
                         // Gold section CTA: prefill XAU → display fiat with
                         // 1 of the unit picked on the card — the converter
