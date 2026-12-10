@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +48,7 @@ import dali.hamza.shared.ui.components.EmptyState
 import dali.hamza.shared.ui.components.LedgerSearchField
 import dali.hamza.shared.ui.components.LedgerLogoMark
 import dali.hamza.shared.ui.components.LedgerTopAppBar
-import dali.hamza.shared.ui.components.MarketCardSkeleton
+import dali.hamza.shared.ui.components.ShimmerBox
 import dali.hamza.shared.ui.components.ShimmerHost
 import dali.hamza.shared.ui.components.ledgerNavClearance
 import dali.hamza.shared.ui.icons.Icons
@@ -64,6 +66,7 @@ import echangecurrencyapp.shared.generated.resources.acct_base_pick
 import echangecurrencyapp.shared.generated.resources.acct_title
 import echangecurrencyapp.shared.generated.resources.home_refresh_desc
 import echangecurrencyapp.shared.generated.resources.metals_retry
+import echangecurrencyapp.shared.generated.resources.home_loading_rates
 import echangecurrencyapp.shared.generated.resources.metals_section_title
 import echangecurrencyapp.shared.generated.resources.metals_stale_note
 import echangecurrencyapp.shared.generated.resources.nav_rates
@@ -224,7 +227,15 @@ fun RatesScreen(
 
                 when {
                     state.isLoading && !state.hasQuotes -> ShimmerHost {
-                        repeat(3) { MarketCardSkeleton(modifier = Modifier.padding(bottom = 12.dp)) }
+                        // skeletons mirror the ROW layout that replaces them
+                        // (badge + code/name + rate/change), not Home's pair
+                        // cards — same count fills the viewport, nothing reflows
+                        val loadingDescription = stringResource(Res.string.home_loading_rates)
+                        Column(
+                            modifier = Modifier.semantics { contentDescription = loadingDescription },
+                        ) {
+                            repeat(8) { RateRowSkeleton(modifier = Modifier.padding(bottom = 2.dp)) }
+                        }
                     }
 
                     state.error && !state.hasQuotes -> EmptyState(
@@ -369,6 +380,36 @@ private fun TableHeader(base: String) {
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             color = LedgerColors.TextMuted,
         )
+    }
+}
+
+/** Shimmer placeholder mirroring [RateRow]'s geometry — badge, code/name
+ * column, right-aligned rate/change bars, trailing star slot — so loading
+ * occupies the same rows the quotes will (no reflow when data lands). */
+@Composable
+private fun RateRowSkeleton(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+    ) {
+        ShimmerBox(modifier = Modifier.size(34.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            ShimmerBox(modifier = Modifier.size(width = 96.dp, height = 16.dp))
+            Spacer(Modifier.height(7.dp))
+            ShimmerBox(modifier = Modifier.size(width = 140.dp, height = 12.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            ShimmerBox(modifier = Modifier.size(width = 64.dp, height = 16.dp))
+            Spacer(Modifier.height(6.dp))
+            ShimmerBox(modifier = Modifier.size(width = 44.dp, height = 10.dp))
+        }
+        Spacer(Modifier.width(20.dp))
+        ShimmerBox(modifier = Modifier.size(24.dp))
     }
 }
 
