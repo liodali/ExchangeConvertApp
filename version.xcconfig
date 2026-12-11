@@ -13,6 +13,9 @@
 //       at the release-bump commit) and its GitHub release 403'd; the
 //       workflow now carries permissions:contents:write. Play highest
 //       becomes 85, so 86 stays inside the +1..3 window either way.
+//  ANDROID STAGING (round 3): app-v0.20.0-stg+87 — adds the honest
+//       crypto preview segment, Gold root-switch refetch fix and the
+//       row-shaped Rates loading skeletons (post-0.20.0 UI round).
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -32,4 +35,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 86
+CURRENT_PROJECT_VERSION = 87
