@@ -186,6 +186,13 @@
     <string name="rates_intro">Encontre uma cotação. Mantenha os seus favoritos por perto.</string>
     <string name="rates_search_hint">Pesquisar por nome ou código da moeda</string>
     <string name="rates_seg_crypto">Cripto · em breve</string>
+    <string name="rates_crypto_banner_title">Apenas pré-visualização · não ligado</string>
+    <string name="rates_crypto_banner_body">As cotações de cripto chegarão com uma futura integração do backend.</string>
+    <string name="rates_crypto_quote_label">Moeda de cotação: USD</string>
+    <string name="rates_crypto_per_coin">Por 1 moeda</string>
+    <string name="rates_crypto_assets">Ativos digitais</string>
+    <string name="rates_crypto_soon">Brevemente</string>
+    <string name="rates_crypto_footnote">Apenas apresentação futura de dados. Sem carteira nem negociação.</string>
     <string name="rates_error_body">Verifique a sua ligação e tente novamente. Os seus favoritos e alertas guardados estão seguros.</string>
     <string name="rates_no_match_body">Tente um nome de moeda, código ISO ou outra grafia.</string>
     <string name="rates_clear_search">Limpar pesquisa</string>

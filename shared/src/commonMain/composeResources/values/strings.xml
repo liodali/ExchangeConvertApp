@@ -440,6 +440,13 @@
     <string name="rates_search_hint">Search name or currency code</string>
     <string name="rates_seg_currencies">Currencies</string>
     <string name="rates_seg_crypto">Crypto · soon</string>
+    <string name="rates_crypto_banner_title">Preview only · not connected</string>
+    <string name="rates_crypto_banner_body">Crypto rates arrive with a future backend integration.</string>
+    <string name="rates_crypto_quote_label">Quote currency: USD</string>
+    <string name="rates_crypto_per_coin">Per 1 coin</string>
+    <string name="rates_crypto_assets">Digital assets</string>
+    <string name="rates_crypto_soon">Soon</string>
+    <string name="rates_crypto_footnote">Future data display only. No wallet or trading.</string>
     <string name="rates_filter_favourites">Favourites</string>
     <string name="rates_table_equals">1 %1$s EQUALS</string>
     <string name="rates_table_change">DAY CHANGE</string>

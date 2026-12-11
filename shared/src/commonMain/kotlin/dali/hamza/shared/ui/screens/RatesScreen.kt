@@ -45,6 +45,7 @@ import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.ui.components.BentoCard
 import dali.hamza.shared.ui.components.CurrencyPickerSheet
 import dali.hamza.shared.ui.components.EmptyState
+import dali.hamza.shared.ui.components.LedgerChip
 import dali.hamza.shared.ui.components.LedgerSearchField
 import dali.hamza.shared.ui.components.LedgerLogoMark
 import dali.hamza.shared.ui.components.LedgerTopAppBar
@@ -68,6 +69,13 @@ import echangecurrencyapp.shared.generated.resources.home_refresh_desc
 import echangecurrencyapp.shared.generated.resources.metals_retry
 import echangecurrencyapp.shared.generated.resources.home_loading_rates
 import echangecurrencyapp.shared.generated.resources.metals_section_title
+import echangecurrencyapp.shared.generated.resources.rates_crypto_assets
+import echangecurrencyapp.shared.generated.resources.rates_crypto_banner_body
+import echangecurrencyapp.shared.generated.resources.rates_crypto_banner_title
+import echangecurrencyapp.shared.generated.resources.rates_crypto_footnote
+import echangecurrencyapp.shared.generated.resources.rates_crypto_per_coin
+import echangecurrencyapp.shared.generated.resources.rates_crypto_quote_label
+import echangecurrencyapp.shared.generated.resources.rates_crypto_soon
 import echangecurrencyapp.shared.generated.resources.metals_stale_note
 import echangecurrencyapp.shared.generated.resources.nav_rates
 import echangecurrencyapp.shared.generated.resources.rates_clear_search
@@ -132,7 +140,12 @@ fun RatesScreen(
     var showBasePicker by remember { mutableStateOf(false) }
 
     // Currencies segment: fiat only. Metals have their own units (per troy
-    // ounce) and live behind the metals teaser; crypto is a future segment.
+    // ounce) and live behind the metals teaser; crypto is a PREVIEW segment
+    // (plans/option-c-implementation.md truthfulness rule: the backend has
+    // no crypto rates, so the designed frame renders WITHOUT mock prices —
+    // banner explains the preview, assets list shows names only).
+    var segment by remember { mutableStateOf(RatesSegment.CURRENCIES) }
+    val inCurrencies = segment == RatesSegment.CURRENCIES
     val query = search.trim()
     val visible = state.quotes
         .filter { it.code !in CurrenciesCatalog.assetCodes }
@@ -192,19 +205,22 @@ fun RatesScreen(
                 // screen. The teaser leads the page so it stays reachable
                 // without scrolling past ~170 fiat rows, and it survives the
                 // list's loading, error and empty states.
-                MetalsTeaser(onClick = onOpenMetals)
-                Spacer(Modifier.height(12.dp))
-                LedgerSearchField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = stringResource(Res.string.rates_search_hint),
-                )
-                Spacer(Modifier.height(12.dp))
+                // Metals teaser + search only serve the currencies list.
+                if (inCurrencies) {
+                    MetalsTeaser(onClick = onOpenMetals)
+                    Spacer(Modifier.height(12.dp))
+                    LedgerSearchField(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = stringResource(Res.string.rates_search_hint),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SegmentPill(
                         label = stringResource(Res.string.rates_seg_currencies),
-                        selected = true,
-                        onClick = null,
+                        selected = inCurrencies,
+                        onClick = { segment = RatesSegment.CURRENCIES },
                     )
                     SegmentPill(
                         label = stringResource(Res.string.metals_section_title),
@@ -213,19 +229,23 @@ fun RatesScreen(
                     )
                     SegmentPill(
                         label = stringResource(Res.string.rates_seg_crypto),
-                        selected = false,
-                        onClick = null,
+                        selected = segment == RatesSegment.CRYPTO,
+                        onClick = { segment = RatesSegment.CRYPTO },
                     )
-                    Spacer(Modifier.weight(1f))
-                    SegmentPill(
-                        label = stringResource(Res.string.rates_filter_favourites),
-                        selected = favouritesOnly,
-                        onClick = { favouritesOnly = !favouritesOnly },
-                    )
+                    if (inCurrencies) {
+                        Spacer(Modifier.weight(1f))
+                        SegmentPill(
+                            label = stringResource(Res.string.rates_filter_favourites),
+                            selected = favouritesOnly,
+                            onClick = { favouritesOnly = !favouritesOnly },
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
 
-                when {
+                if (segment == RatesSegment.CRYPTO) {
+                    CryptoPreview()
+                } else when {
                     state.isLoading && !state.hasQuotes -> ShimmerHost {
                         // skeletons mirror the ROW layout that replaces them
                         // (badge + code/name + rate/change), not Home's pair
@@ -340,6 +360,109 @@ private fun BaseSelector(base: String, name: String?, onClick: () -> Unit) {
 }
 
 /** Design pill: soft accent fill when selected, raised surface otherwise. */
+/** Rates content segments. Crypto is a preview: no backend rates exist. */
+private enum class RatesSegment { CURRENCIES, CRYPTO }
+
+/**
+ * Crypto assets shown in the preview — names ONLY (no prices, no sparkline:
+ * the backend has no crypto rates and plans/option-c-implementation.md
+ * forbids mock numbers). UI-local list; never added to the shared catalog,
+ * so these codes can't leak into pickers or converters.
+ */
+private val cryptoPreviewAssets = listOf(
+    "BTC" to "Bitcoin",
+    "ETH" to "Ethereum",
+    "SOL" to "Solana",
+    "USDC" to "USD Coin",
+)
+
+/**
+ * The crypto segment's honest preview (design 01.6, truthfulness-adjusted):
+ * the frame's structure — preview banner, quote-currency row, asset list,
+ * footnote — without its illustrative prices. Nothing here fetches, stores
+ * or promises numbers; the banner says exactly what is (not) connected.
+ */
+@Composable
+private fun CryptoPreview() {
+    BentoCard {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(Res.string.rates_crypto_banner_title),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = LedgerColors.Green,
+            )
+            Text(
+                text = stringResource(Res.string.rates_crypto_banner_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = LedgerColors.TextTertiary,
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    BentoCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.rates_crypto_quote_label),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = LedgerColors.TextPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(Res.string.rates_crypto_per_coin),
+                style = MaterialTheme.typography.labelSmall,
+                color = LedgerColors.TextTertiary,
+            )
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+    Text(
+        text = stringResource(Res.string.rates_crypto_assets),
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = LedgerColors.TextSecondary,
+    )
+    Spacer(Modifier.height(6.dp))
+    cryptoPreviewAssets.forEach { (code, name) ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+        ) {
+            AssetBadge(code = code, favourite = false)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = code,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.TextPrimary,
+                )
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LedgerColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            LedgerChip(
+                text = stringResource(Res.string.rates_crypto_soon),
+                tint = LedgerColors.TextTertiary,
+                cornerRadius = 8.dp,
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text = stringResource(Res.string.rates_crypto_footnote),
+        style = MaterialTheme.typography.labelSmall,
+        color = LedgerColors.TextMuted,
+    )
+}
+
 @Composable
 private fun SegmentPill(label: String, selected: Boolean, onClick: (() -> Unit)?) {
     val foreground = when {

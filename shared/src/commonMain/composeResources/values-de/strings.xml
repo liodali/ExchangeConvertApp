@@ -439,6 +439,13 @@
     <string name="rates_search_hint">Name oder Währungscode suchen</string>
     <string name="rates_seg_currencies">Währungen</string>
     <string name="rates_seg_crypto">Krypto · bald</string>
+    <string name="rates_crypto_banner_title">Nur Vorschau · nicht verbunden</string>
+    <string name="rates_crypto_banner_body">Krypto-Kurse kommen mit einer künftigen Backend-Anbindung.</string>
+    <string name="rates_crypto_quote_label">Kurswährung: USD</string>
+    <string name="rates_crypto_per_coin">Pro 1 Münze</string>
+    <string name="rates_crypto_assets">Digitale Assets</string>
+    <string name="rates_crypto_soon">Bald</string>
+    <string name="rates_crypto_footnote">Nur zukünftige Datenanzeige. Keine Wallet, kein Handel.</string>
     <string name="rates_filter_favourites">Favoriten</string>
     <string name="rates_table_equals">1 %1$s ENTSPRICHT</string>
     <string name="rates_table_change">TAGESÄNDERUNG</string>
