@@ -189,11 +189,17 @@ jobs:
       - name: Verify toolchain (Xcode ${{ env.REQUIRED_XCODE_MAJOR }})
         run: |
           set -euo pipefail
-          xcodebuild -version
+          # capture once, then parse the captured string: a `| awk …exit` /
+          # `| head` pipeline closes the writer early, and macOS 27's
+          # Foundation-based xcodebuild ABORTS on that broken pipe (exit
+          # 134) instead of exiting quietly — the stg+104 run died here.
+          xcodebuild_version=$(xcodebuild -version)
+          echo "$xcodebuild_version"
           sw_vers
-          found=$(xcodebuild -version | awk '/^Xcode /{ print $2; exit }' | cut -d. -f1)
+          found=$(echo "$xcodebuild_version" | awk '/^Xcode /{ print $2 }' | cut -d. -f1)
           if [ "$found" != "$REQUIRED_XCODE_MAJOR" ]; then
-            echo "::error::this release needs Xcode $REQUIRED_XCODE_MAJOR, but the runner has $(xcodebuild -version | head -n 1)"
+            first_line=$(printf '%s\n' "$xcodebuild_version" | head -n 1)
+            echo "::error::this release needs Xcode $REQUIRED_XCODE_MAJOR, but the runner has $first_line"
             exit 1
           fi
 
