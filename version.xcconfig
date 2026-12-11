@@ -16,6 +16,11 @@
 //  ANDROID STAGING (round 3): app-v0.20.0-stg+87 — adds the honest
 //       crypto preview segment, Gold root-switch refetch fix and the
 //       row-shaped Rates loading skeletons (post-0.20.0 UI round).
+//  iOS STAGING (parity round): ios-v0.20.0-stg+104 (ASC highest 103)
+//       — carries the same post-0.20.0 work as stg+87: favourites,
+//       alerts restyle, crypto preview, Gold refetch fix, native bar
+//       production cutover. This file flips back to the Android
+//       sequence (88+) after the next Android tag.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -35,4 +40,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 87
+CURRENT_PROJECT_VERSION = 104
