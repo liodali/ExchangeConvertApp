@@ -746,3 +746,146 @@ final class GlassSandboxUITests: XCTestCase {
         select("account")
     }
 }
+
+/// Store-capture driver — launches the PRODUCTION app (no sandbox) and walks
+/// the Option C screens, saving full-screen PNGs to `GLASS_SHOT_DIR` for the
+/// App Store showcase composition. A camera, not an assertion suite:
+/// navigation via the native bar's accessibility buttons and Compose labels,
+/// one settled screenshot per state.
+final class ShowcaseCaptureUITests: XCTestCase {
+
+    private var app: XCUIApplication!
+    private var shotDirectory: URL?
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if let path = ProcessInfo.processInfo.environment["GLASS_SHOT_DIR"] {
+            shotDirectory = URL(fileURLWithPath: path, isDirectory: true)
+        }
+        app.launch()
+        // Compose's first Debug frame takes several seconds; Home is settled
+        // once its headline section exists. Home restores scroll position,
+        // so return to the top before the first capture.
+        waitText("Market Overview", timeout: 90)
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
+    }
+
+    override func tearDownWithError() throws {
+        app?.terminate()
+    }
+
+    // MARK: camera
+
+    private func shoot(_ name: String) {
+        // let transitions/animation settle AND the framebuffer present: on a
+        // long-lived simulator the presented frame can lag the composition
+        // by seconds (the delta probe proved semantics-vs-pixels drift)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 5))
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        guard let directory = shotDirectory else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? screenshot.pngRepresentation.write(to: directory.appendingPathComponent("\(name).png"))
+    }
+
+    // MARK: navigation
+
+    private func tab(_ route: String) -> XCUIElement { app.buttons["nav.\(route)"].firstMatch }
+
+    /// A Compose control by label (exact match wins, contains as fallback).
+    private func label(_ text: String) -> XCUIElement {
+        let exact = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text))
+        let loose = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", text)
+        )
+        return exact.firstMatch.exists ? exact.firstMatch : loose.firstMatch
+    }
+
+    @discardableResult
+    private func waitText(_ text: String, timeout: TimeInterval = 12) -> XCUIElement {
+        let target = label(text)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout), "'\(text)' never appeared")
+        return target
+    }
+
+    private func tap(_ element: XCUIElement) {
+        let frame = element.frame
+        let screen = app.frame
+        app.coordinate(withNormalizedOffset: CGVector(
+            dx: (frame.midX - screen.minX) / screen.width,
+            dy: (frame.midY - screen.minY) / screen.height
+        )).tap()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.2))
+    }
+
+    private func goto(_ route: String) {
+        tab(route).tap()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
+    }
+
+    // MARK: the walk
+
+    func testCaptureShowcaseScreens() throws {
+        print("MILESTONE shot=01-home")
+        try shoot("01-home")
+
+        goto("rates")
+        waitText("Search name or currency code", timeout: 20)
+        // 7-day deltas trail the quotes by one fetch — wait until a change
+        // value actually renders (any '+…%'/'−…%' line) instead of a blind
+        // sleep, so no row shows the loading placeholder in the shot
+        let anyDelta = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS '%'")
+        ).firstMatch
+        XCTAssertTrue(anyDelta.waitForExistence(timeout: 30), "day changes never rendered")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
+        print("MILESTONE shot=02-rates")
+        try shoot("02-rates")
+
+        // crypto preview segment (case 01.6)
+        tap(waitText("Crypto", timeout: 10))
+        waitText("Preview only", timeout: 10)
+        print("MILESTONE shot=03-crypto")
+        try shoot("03-crypto")
+
+        goto("converter")
+        Thread.sleep(forTimeInterval: 2)
+        // a real typed amount reads better in a showcase than 0.00 → 0.00
+        let amountField = app.textFields.firstMatch
+        if amountField.waitForExistence(timeout: 8) {
+            amountField.tap()
+            amountField.typeText("100")
+            Thread.sleep(forTimeInterval: 2.5)
+        }
+        print("MILESTONE shot=04-convert")
+        try shoot("04-convert")
+
+        goto("account")
+        Thread.sleep(forTimeInterval: 2)
+        print("MILESTONE shot=05-account")
+        try shoot("05-account")
+
+        // pushed: Rate Alerts (per-engine quota card + alert rows) — the
+        // deep link is deterministic; a label tap on the Account card can
+        // match elements above the row. A reinstall resets the custom-scheme
+        // trust, so approve the springboard confirmation if it reappears.
+        XCUIDevice.shared.system.open(URL(string: "sovereign://alerts")!)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Open"].waitForExistence(timeout: 5) {
+            springboard.buttons["Open"].tap()
+        }
+        waitText("SAVED ALERTS", timeout: 25)
+        print("MILESTONE shot=06-alerts")
+        try shoot("06-alerts")
+        // leave the app on the pushed route — the native bar is hidden on
+        // pushed pages, so there is no tab to tap home with; tearDown
+        // terminates the app
+    }
+}
