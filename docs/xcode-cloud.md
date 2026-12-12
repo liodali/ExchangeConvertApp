@@ -154,10 +154,13 @@ versionName suffix + launcher badge; an in-app iOS staging badge could ride
 on a flag inside the staging `Secrets.swift` later — no CI change needed.)
 
 The GitHub Actions iOS workflow (`.github/workflows/ios-testflight.yml`) is
-**disabled** (`gh workflow disable "iOS → TestFlight (asc)"`) since Nov 2026 —
-Xcode Cloud is the only iOS TestFlight pipeline. Re-enable with
-`gh workflow enable "iOS → TestFlight (asc)"` as a rollback path; never run
-both simultaneously on `ios-v*` tags (same build number race).
+**active** on `ios-v*` tags and builds with **Xcode 27**. It runs on GitHub's
+`xcode-27` runner image (the `macos-26` image stops at Xcode 26.6), or on an
+idle self-hosted Mac whose runner labels include `xcode-27` — add that label
+once Xcode 27 is installed on the Mac. Every build asserts the Xcode major
+(`REQUIRED_XCODE_MAJOR`) before any secret is materialised, so a runner on
+another Xcode fails fast. Never run two iOS pipelines simultaneously on
+`ios-v*` tags (same build number race).
 
 ## Build number note
 

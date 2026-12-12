@@ -24,12 +24,13 @@ import dali.hamza.shared.ui.theme.LedgerColors
 
 /**
  * Ledger button variants — from `ui-design.pen`:
- * - PRIMARY:  light-blue `#B9C7E4` fill, navy `#0D1C32` text (the design CTA)
- * - PREMIUM:  gold `#E9C349` fill (sovereign highlights)
- * - TONAL:    deep canvas `#0E0E0E` fill with hairline steel border (list rows/actions)
- * - GHOST:    no fill/border, secondary text
+ * - PRIMARY:     light-blue `#B9C7E4` fill, navy `#0D1C32` text (the design CTA)
+ * - PREMIUM:     gold `#E9C349` fill (sovereign highlights)
+ * - TONAL:       deep canvas `#0E0E0E` fill with hairline steel border (list rows/actions)
+ * - GHOST:       no fill/border, secondary text
+ * - DESTRUCTIVE: coral/negative fill with canvas text (irreversible confirms)
  */
-enum class LedgerButtonVariant { PRIMARY, PREMIUM, TONAL, GHOST }
+enum class LedgerButtonVariant { PRIMARY, PREMIUM, TONAL, GHOST, DESTRUCTIVE }
 
 /**
  * The Ledger button: 56dp tall, radius 16, Manrope 800 label (design's
@@ -70,6 +71,12 @@ fun LedgerButton(
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             disabledContainerColor = Color.Transparent,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f),
+        )
+        LedgerButtonVariant.DESTRUCTIVE -> ButtonDefaults.buttonColors(
+            containerColor = LedgerColors.Error,
+            contentColor = LedgerColors.Canvas,
+            disabledContainerColor = LedgerColors.Error.copy(alpha = 0.38f),
+            disabledContentColor = LedgerColors.Canvas.copy(alpha = 0.60f),
         )
     }
     val border = if (variant == LedgerButtonVariant.TONAL) {

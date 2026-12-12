@@ -82,6 +82,25 @@ interface ISessionStorage {
     fun setMarketPreferences(codes: List<String>) {}
 
     /**
+     * Ordered favourite market pairs (Phase 4, Option C) as a versioned JSON
+     * record. Owned by [dali.hamza.shared.data.favourites.FavouritesRepository]
+     * — read it through the repository's flow, never raw. `null` = not
+     * migrated yet.
+     */
+    fun getFavouriteMarkets(): String? = null
+
+    fun setFavouriteMarkets(json: String) {}
+
+    /**
+     * Explicit market-onboarding completion (Phase 4). `false` = the user
+     * never finished the first-launch selection; once `true`, an intentionally
+     * emptied favourites list must NOT reopen onboarding.
+     */
+    fun getOnboardingComplete(): Boolean = false
+
+    fun setOnboardingComplete(value: Boolean) {}
+
+    /**
      * Appearance mode (Account → Appearance): system / light / dark.
      * Defaults to dark — the original design palette.
      */

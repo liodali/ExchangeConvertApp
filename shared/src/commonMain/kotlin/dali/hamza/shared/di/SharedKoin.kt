@@ -1,6 +1,7 @@
 package dali.hamza.shared.di
 
 import dali.hamza.shared.data.alerts.RateAlertsEngine
+import dali.hamza.shared.data.favourites.FavouritesRepository
 import dali.hamza.shared.data.network.CurrencyApi
 import dali.hamza.shared.data.network.RateAlertsApi
 import dali.hamza.shared.data.network.createHttpClient
@@ -22,6 +23,7 @@ import dali.hamza.shared.ui.viewmodel.HomeViewModel
 import dali.hamza.shared.ui.viewmodel.HistoryViewModel
 import dali.hamza.shared.ui.viewmodel.MetalsViewModel
 import dali.hamza.shared.ui.viewmodel.RateAlertsViewModel
+import dali.hamza.shared.ui.viewmodel.RatesViewModel
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
@@ -67,6 +69,8 @@ fun sharedModule(
     single { createDatabaseDriver() }
     single { AppDatabase(get()) }
     single { createSessionStorage() }
+    // favourites (Phase 4, Option C): ONE instance owns the watchlist flow
+    single { FavouritesRepository(get()) }
     single { createBiometricAuthenticator() }
     single { createLocalNotifier() }
     single { createRateAlertScheduler() }
@@ -88,9 +92,10 @@ fun sharedModule(
         )
     }
     factory { SharedViewModel(get()) }
-    factory { AccountViewModel(storage = get(), repository = get(), pushSessionManager = get()) }
+    factory { AccountViewModel(storage = get(), repository = get(), pushSessionManager = get(), favouritesRepository = get()) }
     factory { HistoryViewModel(get()) }
     factory { HomeViewModel(get()) }
+    factory { RatesViewModel(get()) }
     factory { GoldViewModel(get()) }
     factory { MetalsViewModel(get()) }
     factory { RateAlertsViewModel(get(), get(), get(), get()) }

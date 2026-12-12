@@ -3,6 +3,8 @@ package dali.hamza.shared.ui.viewmodel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dali.hamza.shared.data.favourites.FavouritePair
+import dali.hamza.shared.data.favourites.FavouritesRepository
 import dali.hamza.shared.data.session.PushSessionManager
 import dali.hamza.shared.data.storage.ISessionStorage
 import dali.hamza.shared.domain.models.DataTier
@@ -14,17 +16,21 @@ import dali.hamza.shared.ui.theme.LedgerThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
  * Account cluster state (design frame `qDCZE`) — KMP-safe, no platform
  * ViewModel base. Backed by [ISessionStorage] preference keys; the
- * repository is optional (guest-mode ledger clearing).
+ * repository is optional (guest-mode ledger clearing) and the favourites
+ * repository is optional (Phase 4 watchlist; absent in bare previews).
  */
 class AccountViewModel(
     private val storage: ISessionStorage,
     private val repository: IRepository? = null,
     private val pushSessionManager: PushSessionManager? = null,
+    private val favouritesRepository: FavouritesRepository? = null,
 ) {
 
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -44,9 +50,16 @@ class AccountViewModel(
     var biometricUnlock by mutableStateOf(storage.getBiometricUnlock())
         private set
 
-    /** Dashboard market-overview codes (persisted; editable in Account). */
-    var marketPreferences by mutableStateOf(storage.getMarketPreferences())
-        private set
+    /** Fallback flow when no repository is wired (bare previews/tests). */
+    private val noFavourites = MutableStateFlow<List<FavouritePair>>(emptyList())
+
+    /**
+     * The ordered favourite pairs (Phase 4, Option C) — the single reactive
+     * source. Account observes this flow; the old three-slot snapshot state
+     * is gone.
+     */
+    val favourites: StateFlow<List<FavouritePair>>
+        get() = favouritesRepository?.favourites ?: noFavourites
 
     /** Appearance mode (persisted; Account → Appearance). */
     var themeMode by mutableStateOf(LedgerThemeMode.fromStored(storage.getThemeMode()))
@@ -65,46 +78,25 @@ class AccountViewModel(
         storage.setBiometricUnlock(enabled)
     }
 
-    /** Replace slot [slot] (0–2) of the market preferences with [code]. */
-    fun updateMarketPreference(slot: Int, code: String) {
-        val next = marketPreferences.toMutableList()
-        // dedupe: a code picked for one slot leaves any other slot it was in
-        next.removeAll { it == code }
-        while (next.size <= slot) next.add(code)
-        next[slot] = code
-        marketPreferences = next.take(3)
-        storage.setMarketPreferences(marketPreferences)
-    }
+    /** Append a favourite pair (repo dedupes; the list is unbounded). */
+    fun addFavourite(pair: FavouritePair) = favouritesRepository?.add(pair)
 
-    /** Replace the whole market selection (used when the base changes). */
-    fun replaceMarketPreferences(codes: List<String>) {
-        marketPreferences = codes.take(3)
-        storage.setMarketPreferences(marketPreferences)
-    }
+    /** Remove a favourite — never touches its rate alerts. */
+    fun removeFavourite(pair: FavouritePair) = favouritesRepository?.remove(pair)
 
-    /** Reorder the market preferences (long-press drag in Account/onboarding). */
-    fun moveMarketPreference(from: Int, to: Int) {
-        if (from == to || from !in marketPreferences.indices || to !in marketPreferences.indices) return
-        val next = marketPreferences.toMutableList().apply { add(to, removeAt(from)) }
-        marketPreferences = next
-        storage.setMarketPreferences(marketPreferences)
-    }
+    /** Reorder favourites (long-press drag; the repo bounds-checks). */
+    fun moveFavourite(from: Int, to: Int) = favouritesRepository?.move(from, to)
+
+    /** Bulk replace (onboarding handoff) — dedupes, preserves order. */
+    fun replaceAllFavourites(pairs: List<FavouritePair>) = favouritesRepository?.replaceAll(pairs)
 
     /**
-     * Remove a market (swipe-to-dismiss in Account). Keeps at least one
-     * dashboard card — the last row is not dismissible.
+     * Legacy three-slot market preferences — written only for rollback:
+     * widgets and pre-Phase-4 builds read the "market_preferences" key.
+     * The live watchlist is the favourites list above.
      */
-    fun removeMarketPreference(code: String) {
-        if (marketPreferences.size <= 1) return
-        marketPreferences = marketPreferences.filterNot { it == code }
-        storage.setMarketPreferences(marketPreferences)
-    }
-
-    /** Append a market up to the 3-slot cap (the "Add market" row). */
-    fun addMarketPreference(code: String) {
-        if (marketPreferences.size >= 3 || code in marketPreferences) return
-        marketPreferences = marketPreferences + code
-        storage.setMarketPreferences(marketPreferences)
+    fun replaceMarketPreferences(codes: List<String>) {
+        storage.setMarketPreferences(codes.take(3))
     }
 
     fun updateThemeMode(mode: LedgerThemeMode) {

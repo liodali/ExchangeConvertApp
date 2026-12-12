@@ -37,6 +37,10 @@ internal class FakeRepository : IRepository {
     var currentCurrency: String = "EUR"
     val baseChanges = mutableListOf<String>()
     var ratesByBase: Map<String, List<ExchangeRate>> = emptyMap()
+    /** Every explicit-base live request, in order. */
+    val ratesRequests = mutableListOf<String>()
+    /** When set, [getRatesForBase] suspends until the deferred is completed. */
+    var ratesGate: CompletableDeferred<Unit>? = null
     var historicalGate: CompletableDeferred<Unit>? = null
     var series: List<HistoricalRate> = emptyList()
     /** Normal fake behavior: empty series means backend error. Set false to test a 200/empty response. */
@@ -56,8 +60,11 @@ internal class FakeRepository : IRepository {
     override suspend fun getListRatesCurrencies(amount: Double): MyResponse<List<ExchangeRate>> =
         MyResponse.Success(ratesByBase[currentCurrency] ?: liveRates)
 
-    override suspend fun getRatesForBase(base: String): MyResponse<List<ExchangeRate>> =
-        MyResponse.Success(ratesByBase[base] ?: emptyList())
+    override suspend fun getRatesForBase(base: String): MyResponse<List<ExchangeRate>> {
+        ratesRequests += base
+        ratesGate?.await()
+        return MyResponse.Success(ratesByBase[base] ?: emptyList())
+    }
 
     override suspend fun getCurrentCurrency(): String = currentCurrency
 

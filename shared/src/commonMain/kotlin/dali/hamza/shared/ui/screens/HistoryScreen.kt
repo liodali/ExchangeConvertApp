@@ -56,6 +56,7 @@ import dali.hamza.shared.ui.viewmodel.HistoryViewModel
 import dali.hamza.shared.ui.viewmodel.SharedViewModel
 import echangecurrencyapp.shared.generated.resources.Res
 import echangecurrencyapp.shared.generated.resources.acct_title
+import echangecurrencyapp.shared.generated.resources.nav_history
 import echangecurrencyapp.shared.generated.resources.hist_achieved_on
 import echangecurrencyapp.shared.generated.resources.hist_best
 import echangecurrencyapp.shared.generated.resources.hist_comparison
@@ -99,6 +100,11 @@ fun HistoryScreen(
      */
     pairOverride: Pair<String, String>? = null,
     isExpanded: Boolean = false,
+    /**
+     * Option C: History is a pushed route, so it carries a back arrow. `null`
+     * keeps the brand header this screen had as a legacy top-level tab.
+     */
+    onBack: (() -> Unit)? = null,
 ) {
     val state by historyViewModel.state.collectAsState()
     val sharedState by sharedViewModel.state.collectAsState()
@@ -116,9 +122,10 @@ fun HistoryScreen(
             .verticalScroll(rememberScrollState()),
     ) {
         LedgerTopAppBar(
-            title = stringResource(Res.string.acct_title),
-            leading = { LedgerLogoMark() },
-            avatarInitials = username,
+            title = if (onBack == null) stringResource(Res.string.acct_title) else stringResource(Res.string.nav_history),
+            onBack = onBack,
+            leading = if (onBack == null) ({ LedgerLogoMark() }) else null,
+            avatarInitials = if (onBack == null) username else null,
         )
 
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {

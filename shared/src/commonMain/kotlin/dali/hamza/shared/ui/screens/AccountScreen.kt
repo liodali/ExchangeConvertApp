@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import dali.hamza.shared.ui.icons.Icons
 import dali.hamza.shared.ui.icons.outlined.DeleteOutline
 import dali.hamza.shared.ui.icons.outlined.Fingerprint
+import dali.hamza.shared.ui.icons.outlined.History
 import dali.hamza.shared.ui.icons.outlined.Language
 import dali.hamza.shared.ui.icons.outlined.ManageAccounts
 import dali.hamza.shared.ui.icons.outlined.Notifications
@@ -54,6 +55,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,12 +88,16 @@ import dali.hamza.shared.ui.components.LedgerListRow
 import dali.hamza.shared.ui.components.LedgerTopAppBar
 import dali.hamza.shared.ui.components.SectionHeader
 import dali.hamza.shared.ui.theme.LedgerColorPalette
+import dali.hamza.shared.ui.theme.LedgerPalette
+import dali.hamza.shared.ui.theme.resolvePalette
 import dali.hamza.shared.ui.components.ledgerNavClearance
 import dali.hamza.shared.ui.theme.LedgerColors
 import dali.hamza.shared.ui.theme.LedgerThemeMode
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.domain.models.DataTier
 import dali.hamza.shared.ui.viewmodel.AccountViewModel
+import dali.hamza.shared.data.favourites.FavouritePair
+import dali.hamza.shared.data.storage.DEFAULT_CURRENCY
 import dali.hamza.shared.platform.applyLanguageOverride
 import dali.hamza.shared.ui.components.LanguagePickerSheet
 import dali.hamza.shared.ui.components.endonymFor
@@ -99,6 +105,12 @@ import echangecurrencyapp.shared.generated.resources.Res
 import echangecurrencyapp.shared.generated.resources.acct_add_market
 import echangecurrencyapp.shared.generated.resources.acct_appearance_desc
 import echangecurrencyapp.shared.generated.resources.acct_appearance_section
+import echangecurrencyapp.shared.generated.resources.acct_alerts_desc
+import echangecurrencyapp.shared.generated.resources.acct_device_section
+import echangecurrencyapp.shared.generated.resources.acct_history_desc
+import echangecurrencyapp.shared.generated.resources.acct_mode_label
+import echangecurrencyapp.shared.generated.resources.acct_privacy_section
+import echangecurrencyapp.shared.generated.resources.nav_history
 import echangecurrencyapp.shared.generated.resources.acct_appearance_title
 import echangecurrencyapp.shared.generated.resources.acct_badge_guest
 import echangecurrencyapp.shared.generated.resources.acct_badge_private
@@ -135,7 +147,6 @@ import echangecurrencyapp.shared.generated.resources.acct_log_out
 import echangecurrencyapp.shared.generated.resources.acct_login
 import echangecurrencyapp.shared.generated.resources.acct_market_pick
 import echangecurrencyapp.shared.generated.resources.acct_market_section
-import echangecurrencyapp.shared.generated.resources.acct_market_slot
 import echangecurrencyapp.shared.generated.resources.acct_mode_dark
 import echangecurrencyapp.shared.generated.resources.acct_mode_light
 import echangecurrencyapp.shared.generated.resources.acct_mode_system
@@ -183,7 +194,6 @@ fun AccountScreen(
     showSupportEntry: Boolean = true,
     currencies: List<Currency> = emptyList(),
     baseCurrency: String? = null,
-    onMarketPreferencesChanged: (List<String>) -> Unit = {},
     onBaseCurrencyChanged: (String) -> Unit = {},
     onUsernameChanged: (String) -> Unit = {},
     onThemeModeChanged: (LedgerThemeMode) -> Unit = {},
@@ -191,13 +201,16 @@ fun AccountScreen(
     onChartStyleChanged: (LedgerChartStyle) -> Unit = {},
     onOpenRateAlerts: () -> Unit = {},
     onOpenWidgets: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
-    var marketSlot by remember { mutableStateOf<Int?>(null) }
     var addingMarket by remember { mutableStateOf(false) }
     var pickingBase by remember { mutableStateOf(false) }
+    // favourites (Phase 4): the single reactive source — the screen observes
+    // the repository flow, no echo-back to the shell
+    val favourites by viewModel.favourites.collectAsState()
     val isSovereign = viewModel.dataTier == DataTier.SOVEREIGN
     val biometricAuthenticator = remember {
         org.koin.mp.KoinPlatform.getKoin()?.get<dali.hamza.shared.platform.BiometricAuthenticator>()
@@ -243,6 +256,298 @@ fun AccountScreen(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
+                // ============ Favourite markets (dashboard cards) ============
+                BentoCard(modifier = Modifier.weight(1f)) {
+                    SectionLabel(stringResource(Res.string.acct_market_section))
+                    Spacer(Modifier.height(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        LedgerListRow(
+                            label = stringResource(Res.string.acct_base_label) + " · " + (
+                                currencies.firstOrNull { it.name == baseCurrency }?.fullCountryName
+                                    ?: "Currency"
+                                ),
+                            value = baseCurrency ?: "—",
+                            onClick = { pickingBase = true },
+                        )
+                        // favourite pairs (Phase 4) — long-press drag to
+                        // reorder (mirrors the Home dashboard cards); swipe a
+                        // row to remove it. The list is unbounded: no slot
+                        // cap, and the last favourite IS dismissible (the
+                        // completion flag keeps an emptied watchlist from
+                        // reopening onboarding). Removing a favourite never
+                        // touches its alerts.
+                        ReorderableColumn(
+                            items = favourites,
+                            key = { it.key },
+                            onMove = { from, to -> viewModel.moveFavourite(from, to) },
+                            spacing = 16.dp,
+                        ) { pair, _ ->
+                            key(pair.key) {
+                            val quoteName = currencies
+                                .firstOrNull { it.name == pair.quote }?.fullCountryName
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    if (value == SwipeToDismissBoxValue.EndToStart) {
+                                        viewModel.removeFavourite(pair)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                            )
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = false,
+                                enableDismissFromEndToStart = true,
+                                backgroundContent = {
+                                    Row(
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(LedgerColors.Error.copy(alpha = 0.14f))
+                                            .padding(horizontal = 20.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = stringResource(Res.string.acct_remove_market_desc),
+                                            tint = LedgerColors.Error,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                },
+                            ) {
+                                LedgerListRow(
+                                    label = (quoteName ?: pair.quote),
+                                    value = pair.display,
+                                )
+                            }
+                            }
+                        }
+                        // add-market row — always available, the favourites
+                        // list is uncapped (same full-width button style as
+                        // the Widgets screen)
+                        LedgerButton(
+                            text = stringResource(Res.string.acct_add_market),
+                            onClick = { addingMarket = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // alerts and saved calculations sit with the markets
+                        // they watch (Option C: reachable from Home and Account)
+                        LedgerListRow(
+                            modifier = Modifier.padding(top = 8.dp),
+                            label = stringResource(Res.string.alerts_title),
+                            icon = Icons.Outlined.NotificationsActive,
+                            subtitle = {
+                                Text(
+                                    text = stringResource(Res.string.acct_alerts_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LedgerColors.TextTertiary,
+                                )
+                            },
+                            onClick = onOpenRateAlerts,
+                        )
+                        LedgerListRow(
+                            label = stringResource(Res.string.nav_history),
+                            icon = Icons.Outlined.History,
+                            subtitle = {
+                                Text(
+                                    text = stringResource(Res.string.acct_history_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = LedgerColors.TextTertiary,
+                                )
+                            },
+                            onClick = onOpenHistory,
+                        )
+                    }
+                }
+
+                // ============ Appearance (Option C: mode, palette, chart) =====
+                BentoCard(modifier = Modifier.weight(1f)) {
+                    SectionLabel(stringResource(Res.string.acct_appearance_section))
+                    Text(
+                        modifier = Modifier.padding(top = 8.dp),
+                        text = stringResource(Res.string.acct_appearance_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LedgerColors.TextTertiary,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    AppearanceLabel(stringResource(Res.string.acct_mode_label))
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            stringResource(Res.string.acct_mode_system) to LedgerThemeMode.SYSTEM,
+                            stringResource(Res.string.acct_mode_light) to LedgerThemeMode.LIGHT,
+                            stringResource(Res.string.acct_mode_dark) to LedgerThemeMode.DARK,
+                        ).forEach { (label, mode) ->
+                            AppearancePill(
+                                label = label,
+                                selected = viewModel.themeMode == mode,
+                                onClick = {
+                                    viewModel.updateThemeMode(mode)
+                                    onThemeModeChanged(mode)
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    AppearanceLabel(stringResource(Res.string.acct_palette_section))
+                    Spacer(Modifier.height(8.dp))
+                    // 2×2 grid of live previews: each card is painted in that
+                    // palette's real dark tokens (canvas, card, accent). Plain
+                    // rows ON PURPOSE — the same cards inside a nested FlowRow
+                    // with weighted children made the Kotlin/Native Release
+                    // link ~16× slower (2h15m instead of 8m) for identical
+                    // output; see agents.md before changing this layout.
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LedgerColorPalette.entries.chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { palette ->
+                                    PalettePreview(
+                                        palette = palette,
+                                        preview = resolvePalette(LedgerThemeMode.DARK, palette, systemDark = true),
+                                        selected = viewModel.colorPalette == palette,
+                                        onClick = {
+                                            viewModel.updateColorPalette(palette)
+                                            onColorPaletteChanged(palette)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                // four palettes today; a lone last card stays half width
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    AppearanceLabel(stringResource(Res.string.acct_chart_title))
+                    Text(
+                        text = stringResource(Res.string.acct_chart_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LedgerColors.TextTertiary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            stringResource(Res.string.acct_chart_line) to LedgerChartStyle.LINE,
+                            stringResource(Res.string.acct_chart_bar) to LedgerChartStyle.BAR,
+                        ).forEach { (label, style) ->
+                            AppearancePill(
+                                label = label,
+                                selected = viewModel.chartStyle == style,
+                                onClick = {
+                                    viewModel.updateChartStyle(style)
+                                    onChartStyleChanged(style)
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // ============ Device ==========================================
+                BentoCard(modifier = Modifier.weight(1f)) {
+                    SectionLabel(stringResource(Res.string.acct_device_section))
+                    Spacer(Modifier.height(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        LedgerListRow(
+                            label = stringResource(Res.string.acct_push),
+                            icon = Icons.Outlined.Notifications,
+                            onClick = viewModel::toggleNotifications,
+                            trailing = {
+                                LedgerChip(
+                                    text = if (viewModel.notificationsEnabled) {
+                                        stringResource(Res.string.acct_enabled)
+                                    } else {
+                                        stringResource(Res.string.acct_disabled)
+                                    },
+                                    tint = if (viewModel.notificationsEnabled) {
+                                        LedgerColors.Green
+                                    } else {
+                                        LedgerColors.TextTertiary
+                                    },
+                                    cornerRadius = 4.dp,
+                                )
+                            },
+                        )
+                        LedgerListRow(
+                            label = stringResource(Res.string.acct_language),
+                            icon = Icons.Outlined.Language,
+                            value = viewModel.languageOverride?.let { endonymFor(it) }
+                                ?: stringResource(Res.string.acct_language_value),
+                            onClick = { showLanguageSheet = true },
+                        )
+                        LedgerListRow(
+                            label = stringResource(Res.string.wg_title),
+                            icon = Icons.Outlined.Widgets,
+                            onClick = onOpenWidgets,
+                        )
+                    }
+                }
+
+                // ============ Privacy & security ==============================
+                // one place for the lock and the local data (Sovereign adds the
+                // account rows)
+                BentoCard(modifier = Modifier.weight(1f)) {
+                    SectionLabel(stringResource(Res.string.acct_privacy_section))
+                    Spacer(Modifier.height(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (isSovereign) {
+                            LedgerListRow(
+                                label = stringResource(Res.string.acct_change_password),
+                                icon = Icons.Outlined.Password,
+                            )
+                        }
+                        LedgerListRow(
+                            label = stringResource(Res.string.acct_biometric),
+                            icon = Icons.Outlined.Fingerprint,
+                            trailing = {
+                                Switch(
+                                    checked = viewModel.biometricUnlock,
+                                    onCheckedChange = { enable ->
+                                        if (enable) {
+                                            // confirm with the system prompt before arming
+                                            biometricAuthenticator.authenticate { ok ->
+                                                if (ok) viewModel.updateBiometricUnlock(true)
+                                            }
+                                        } else {
+                                            viewModel.updateBiometricUnlock(false)
+                                        }
+                                    },
+                                    enabled = !viewModel.biometricUnlock || biometricAuthenticator.isAvailable(),
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = LedgerColors.Green,
+                                        checkedTrackColor = LedgerColors.Green.copy(alpha = 0.25f),
+                                    ),
+                                )
+                            },
+                        )
+                        if (isSovereign) {
+                            LedgerListRow(
+                                modifier = Modifier.padding(top = 8.dp),
+                                label = stringResource(Res.string.acct_log_out),
+                                icon = Icons.AutoMirrored.Outlined.Logout,
+                                emphasize = true,
+                            )
+                            LedgerListRow(
+                                label = stringResource(Res.string.acct_delete_account),
+                                icon = Icons.Outlined.DeleteOutline,
+                                emphasize = true,
+                            )
+                        } else {
+                            // guests have no session to log out of — local data
+                            LedgerListRow(
+                                modifier = Modifier.padding(top = 8.dp),
+                                label = stringResource(Res.string.acct_clear_ledger),
+                                icon = Icons.Outlined.DeleteOutline,
+                                iconTint = LedgerColors.Error,
+                                onClick = { showClearDialog = true },
+                                emphasize = true,
+                            )
+                        }
+                    }
+                }
+
                 // ============ Account access (guest mode) ====================
                 // login ships later — guests only manage their display name
                 BentoCard(modifier = Modifier.weight(1f)) {
@@ -286,6 +591,24 @@ fun AccountScreen(
                     )
                 }
 
+                // ============ Security health ==================================
+                BentoCard(modifier = Modifier.weight(1f)) {
+                    SectionHeader(
+                        title = stringResource(Res.string.acct_security_health),
+                        icon = Icons.Outlined.SupportAgent,
+                        iconTint = LedgerColors.Green,
+                        titleColor = LedgerColors.Green,
+                    )
+                    Text(
+                        modifier = Modifier.padding(top = 16.dp),
+                        text = stringResource(Res.string.acct_security_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LedgerColors.TextSecondary,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    ClearanceRow()
+                }
+
                 // ============ Personal information (Sovereign only) ============
                 // guest mode has no profile backend — persona fields wait for login
                 if (isSovereign) {
@@ -305,390 +628,6 @@ fun AccountScreen(
                             value = stringResource(Res.string.acct_residence_value),
                         )
                     }
-                    }
-                }
-
-                // ============ Security health ==================================
-                BentoCard(modifier = Modifier.weight(1f)) {
-                    SectionHeader(
-                        title = stringResource(Res.string.acct_security_health),
-                        icon = Icons.Outlined.SupportAgent,
-                        iconTint = LedgerColors.Green,
-                        titleColor = LedgerColors.Green,
-                    )
-                    Text(
-                        modifier = Modifier.padding(top = 16.dp),
-                        text = stringResource(Res.string.acct_security_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LedgerColors.TextSecondary,
-                    )
-                    Spacer(Modifier.height(24.dp))
-                    ClearanceRow()
-                }
-
-                // ============ Security & authentication =======================
-                // guests have no password — that row waits for Sovereign login
-                BentoCard(modifier = Modifier.weight(1f)) {
-                    SectionLabel(stringResource(Res.string.acct_security_section))
-                    Spacer(Modifier.height(16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (isSovereign) {
-                            LedgerListRow(
-                                label = stringResource(Res.string.acct_change_password),
-                                icon = Icons.Outlined.Password,
-                            )
-                        }
-                        LedgerListRow(
-                            label = stringResource(Res.string.acct_biometric),
-                            icon = Icons.Outlined.Fingerprint,
-                            trailing = {
-                                Switch(
-                                    checked = viewModel.biometricUnlock,
-                                    onCheckedChange = { enable ->
-                                        if (enable) {
-                                            // confirm with the system prompt before arming
-                                            biometricAuthenticator.authenticate { ok ->
-                                                if (ok) viewModel.updateBiometricUnlock(true)
-                                            }
-                                        } else {
-                                            viewModel.updateBiometricUnlock(false)
-                                        }
-                                    },
-                                    enabled = !viewModel.biometricUnlock || biometricAuthenticator.isAvailable(),
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = LedgerColors.Green,
-                                        checkedTrackColor = LedgerColors.Green.copy(alpha = 0.25f),
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                }
-
-                // ============ Market preferences (dashboard cards) ============
-                BentoCard(modifier = Modifier.weight(1f)) {
-                    SectionLabel(stringResource(Res.string.acct_market_section))
-                    Spacer(Modifier.height(16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        LedgerListRow(
-                            label = stringResource(Res.string.acct_base_label) + " · " + (
-                                currencies.firstOrNull { it.name == baseCurrency }?.fullCountryName
-                                    ?: "Currency"
-                                ),
-                            value = baseCurrency ?: "—",
-                            onClick = { pickingBase = true },
-                        )
-                        // market slots — long-press drag to reorder (persisted;
-                        // mirrors the Home dashboard card drag); swipe a row to
-                        // delete (kept: the last remaining market is not
-                        // dismissible)
-                        ReorderableColumn(
-                            items = viewModel.marketPreferences,
-                            key = { it },
-                            onMove = { from, to ->
-                                viewModel.moveMarketPreference(from, to)
-                                onMarketPreferencesChanged(viewModel.marketPreferences)
-                            },
-                            spacing = 16.dp,
-                        ) { code, _ ->
-                            key(code) {
-                            val slot = viewModel.marketPreferences.indexOf(code)
-                            val name = currencies
-                                .firstOrNull { it.name == code }?.fullCountryName
-                            val dismissState = rememberSwipeToDismissBoxState(
-                                confirmValueChange = { value ->
-                                    if (value == SwipeToDismissBoxValue.EndToStart &&
-                                        viewModel.marketPreferences.size > 1
-                                    ) {
-                                        viewModel.removeMarketPreference(code)
-                                        onMarketPreferencesChanged(viewModel.marketPreferences)
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                },
-                            )
-                            SwipeToDismissBox(
-                                state = dismissState,
-                                enableDismissFromStartToEnd = false,
-                                enableDismissFromEndToStart = viewModel.marketPreferences.size > 1,
-                                backgroundContent = {
-                                    Row(
-                                        horizontalArrangement = Arrangement.End,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(LedgerColors.Error.copy(alpha = 0.14f))
-                                            .padding(horizontal = 20.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = stringResource(Res.string.acct_remove_market_desc),
-                                            tint = LedgerColors.Error,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    }
-                                },
-                            ) {
-                                LedgerListRow(
-                                    label = stringResource(Res.string.acct_market_slot) + " 0${slot + 1}" +
-                                        (name?.let { " · $it" } ?: ""),
-                                    value = code,
-                                    onClick = { marketSlot = slot },
-                                )
-                            }
-                            }
-                        }
-                        // add-market row — visible whenever a slot is free
-                        // (after a swipe-delete or from the start with < 3);
-                        // same full-width button style as the Widgets screen
-                        if (viewModel.marketPreferences.size < 3) {
-                            LedgerButton(
-                                text = stringResource(Res.string.acct_add_market),
-                                onClick = { addingMarket = true },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
-
-                // ============ Appearance (mode + palette, design qDCZE) =======
-                BentoCard(modifier = Modifier.weight(1f)) {
-                    SectionLabel(stringResource(Res.string.acct_appearance_section))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(Res.string.acct_appearance_title),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = LedgerColors.TextPrimary,
-                            )
-                            Text(
-                                text = stringResource(Res.string.acct_appearance_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LedgerColors.TextTertiary,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    // segmented mode control (design: System / Light / Dark)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(LedgerColors.SurfaceElevated)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf(
-                            stringResource(Res.string.acct_mode_system) to LedgerThemeMode.SYSTEM,
-                            stringResource(Res.string.acct_mode_light) to LedgerThemeMode.LIGHT,
-                            stringResource(Res.string.acct_mode_dark) to LedgerThemeMode.DARK,
-                        ).forEach { (label, mode) ->
-                            val selected = viewModel.themeMode == mode
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (selected) LedgerColors.Green else LedgerColors.TextSecondary,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (selected) LedgerColors.GreenSoft else Color.Transparent)
-                                    .clickable {
-                                        viewModel.updateThemeMode(mode)
-                                        onThemeModeChanged(mode)
-                                    }
-                                    .padding(vertical = 8.dp),
-                            )
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 20.dp).fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.acct_palette_section),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = LedgerColors.TextPrimary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = viewModel.colorPalette.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = LedgerColors.Green,
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
-                    ) {
-                        paletteSwatches.forEach { (palette, swatches) ->
-                            val selected = viewModel.colorPalette == palette
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) LedgerColors.GreenSoft else Color.Transparent)
-                                    .border(
-                                        1.dp,
-                                        if (selected) LedgerColors.Green.copy(alpha = 0.45f) else LedgerColors.BorderSoft,
-                                        RoundedCornerShape(12.dp),
-                                    )
-                                    .clickable {
-                                        viewModel.updateColorPalette(palette)
-                                        onColorPaletteChanged(palette)
-                                    }
-                                    .padding(vertical = 12.dp),
-                            ) {
-                                Row {
-                                    swatches.forEachIndexed { index, swatch ->
-                                        Box(
-                                            modifier = Modifier
-                                                .offset(x = (-6 * index).dp)
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(swatch)
-                                                .border(1.5.dp, LedgerColors.SurfaceElevated, CircleShape),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    modifier = Modifier.padding(top = 8.dp),
-                                    text = palette.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (selected) LedgerColors.Green else LedgerColors.TextSecondary,
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        modifier = Modifier.padding(top = 20.dp),
-                        text = stringResource(Res.string.acct_chart_title),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = LedgerColors.TextPrimary,
-                    )
-                    Text(
-                        text = stringResource(Res.string.acct_chart_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LedgerColors.TextTertiary,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(LedgerColors.SurfaceElevated)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf(
-                            stringResource(Res.string.acct_chart_line) to LedgerChartStyle.LINE,
-                            stringResource(Res.string.acct_chart_bar) to LedgerChartStyle.BAR,
-                        ).forEach { (label, style) ->
-                            val selected = viewModel.chartStyle == style
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (selected) LedgerColors.Green else LedgerColors.TextSecondary,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (selected) LedgerColors.GreenSoft else Color.Transparent)
-                                    .clickable {
-                                        viewModel.updateChartStyle(style)
-                                        onChartStyleChanged(style)
-                                    }
-                                    .padding(vertical = 8.dp),
-                            )
-                        }
-                    }
-                }
-
-                // ============ Preferences =====================================
-                BentoCard(modifier = Modifier.weight(1f)) {
-                    SectionLabel(stringResource(Res.string.acct_preferences))
-                    Spacer(Modifier.height(16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        LedgerListRow(
-                            label = stringResource(Res.string.acct_push),
-                            icon = Icons.Outlined.Notifications,
-                            onClick = viewModel::toggleNotifications,
-                            trailing = {
-                                LedgerChip(
-                                    text = if (viewModel.notificationsEnabled) {
-                                        stringResource(Res.string.acct_enabled)
-                                    } else {
-                                        stringResource(Res.string.acct_disabled)
-                                    },
-                                    tint = if (viewModel.notificationsEnabled) {
-                                        LedgerColors.Green
-                                    } else {
-                                        LedgerColors.TextTertiary
-                                    },
-                                    cornerRadius = 4.dp,
-                                )
-                            },
-                        )
-                        LedgerListRow(
-                            label = stringResource(Res.string.alerts_title),
-                            icon = Icons.Outlined.NotificationsActive,
-                            onClick = onOpenRateAlerts,
-                        )
-                        LedgerListRow(
-                            label = stringResource(Res.string.wg_title),
-                            icon = Icons.Outlined.Widgets,
-                            onClick = onOpenWidgets,
-                        )
-                        LedgerListRow(
-                            label = stringResource(Res.string.acct_language),
-                            icon = Icons.Outlined.Language,
-                            value = viewModel.languageOverride?.let { endonymFor(it) }
-                                ?: stringResource(Res.string.acct_language_value),
-                            onClick = { showLanguageSheet = true },
-                        )
-                    }
-                }
-
-                // ============ Vault management / local data ===================
-                if (isSovereign) {
-                    BentoCard(modifier = Modifier.weight(1f)) {
-                        SectionLabel(stringResource(Res.string.acct_vault_section))
-                        Spacer(Modifier.height(16.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            LedgerListRow(
-                                label = stringResource(Res.string.acct_log_out),
-                                icon = Icons.AutoMirrored.Outlined.Logout,
-                                emphasize = true,
-                            )
-                            LedgerListRow(
-                                label = stringResource(Res.string.acct_delete_account),
-                                icon = Icons.Outlined.DeleteOutline,
-                                emphasize = true,
-                            )
-                        }
-                    }
-                } else {
-                    // guests have no session to log out of — local data instead
-                    BentoCard(modifier = Modifier.weight(1f)) {
-                        SectionLabel(stringResource(Res.string.acct_local_data_section))
-                        LedgerListRow(
-                            modifier = Modifier.padding(top = 16.dp),
-                            label = stringResource(Res.string.acct_clear_ledger),
-                            icon = Icons.Outlined.DeleteOutline,
-                            iconTint = LedgerColors.Error,
-                            onClick = { showClearDialog = true },
-                            emphasize = true,
-                        )
                     }
                 }
 
@@ -771,55 +710,27 @@ fun AccountScreen(
             onDismiss = { pickingBase = false },
             onCurrencySelected = { currency ->
                 pickingBase = false
-                // the base can never be one of the markets: displace any
-                // market equal to the new base with a fallback major
-                val current = viewModel.marketPreferences
-                val next = current.map { code ->
-                    if (code == currency.name) {
-                        fallbackMarketMajor(exclude = current + currency.name)
-                    } else {
-                        code
-                    }
-                }.toMutableList()
-                while (next.size < 3) {
-                    next.add(fallbackMarketMajor(exclude = next + currency.name))
-                }
-                if (next != current) {
-                    viewModel.replaceMarketPreferences(next)
-                    onMarketPreferencesChanged(viewModel.marketPreferences)
-                }
+                // favourites are explicit pairs — a base change re-points the
+                // dashboard, it never rewrites the saved watchlist
                 onBaseCurrencyChanged(currency.name)
             },
         )
     }
 
-    marketSlot?.let { slot ->
-        val others = viewModel.marketPreferences.filterIndexed { index, _ -> index != slot }
-        CurrencyPickerSheet(
-            visible = true,
-            currencies = currencies.filter {
-                it.name != baseCurrency && it.name !in others
-            },
-            title = stringResource(Res.string.acct_market_pick),
-            onDismiss = { marketSlot = null },
-            onCurrencySelected = { currency ->
-                viewModel.updateMarketPreference(slot, currency.name)
-                onMarketPreferencesChanged(viewModel.marketPreferences)
-            },
-        )
-    }
-
     if (addingMarket) {
+        val favouriteBase = baseCurrency ?: DEFAULT_CURRENCY
+        val favouritedQuotes = favourites
+            .filter { pair -> pair.base == favouriteBase }
+            .map { pair -> pair.quote }
         CurrencyPickerSheet(
             visible = true,
-            currencies = currencies.filter {
-                it.name != baseCurrency && it.name !in viewModel.marketPreferences
+            currencies = currencies.filter { currency ->
+                currency.name != favouriteBase && currency.name !in favouritedQuotes
             },
             title = stringResource(Res.string.acct_market_pick),
             onDismiss = { addingMarket = false },
             onCurrencySelected = { currency ->
-                viewModel.addMarketPreference(currency.name)
-                onMarketPreferencesChanged(viewModel.marketPreferences)
+                viewModel.addFavourite(FavouritePair(favouriteBase, currency.name))
                 addingMarket = false
             },
         )
@@ -1119,11 +1030,6 @@ private fun EditNameDialog(
     }
 }
 
-/** First design major that isn't excluded (base-chasing backfill). */
-private fun fallbackMarketMajor(exclude: List<String>): String =
-    listOf("EUR", "GBP", "MAD", "JPY", "CHF", "CAD").firstOrNull { it !in exclude }
-        ?: "EUR"
-
 /** Localized "JUST NOW" / "4M AGO" footer label (was VM-formatted copy). */
 @Composable
 private fun lastSyncLabel(minutes: Int?): String = when {
@@ -1134,19 +1040,80 @@ private fun lastSyncLabel(minutes: Int?): String = when {
     else -> stringResource(Res.string.acct_sync_days, minutes / (24 * 60))
 }
 
-/** Palette preview swatches (design `qDCZE` Color Palette Choices; forest
- *  triad from the `theme-forest-*` variables). */
-private val paletteSwatches: List<Pair<LedgerColorPalette, List<Color>>> = listOf(
-    LedgerColorPalette.SOVEREIGN to listOf(
-        Color(0xFF4EDEA3), Color(0xFFB9C7E4), Color(0xFFE5E2E1),
-    ),
-    LedgerColorPalette.SUMMER to listOf(
-        Color(0xFFF5BA59), Color(0xFFFB7185), Color(0xFF8BD3C7),
-    ),
-    LedgerColorPalette.ORCHID to listOf(
-        Color(0xFFF2A9D0), Color(0xFFB9A6E6), Color(0xFFA8DCC8),
-    ),
-    LedgerColorPalette.FOREST to listOf(
-        Color(0xFFA7D77E), Color(0xFFB5C7B9), Color(0xFF365143),
-    ),
-)
+/** Pill selector for the Appearance controls (same shape as the Rates pills). */
+@Composable
+private fun AppearancePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) LedgerColors.GreenSoft else LedgerColors.SurfaceRaised)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = if (selected) LedgerColors.Green else LedgerColors.TextSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun AppearanceLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = LedgerColors.TextMuted,
+    )
+}
+
+/**
+ * One palette choice, painted in that palette's real tokens (its dark canvas,
+ * card and accent) so the preview is the thing the user will actually get.
+ */
+@Composable
+private fun PalettePreview(
+    palette: LedgerColorPalette,
+    preview: LedgerPalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(preview.canvas)
+            .border(
+                1.dp,
+                if (selected) LedgerColors.Green else preview.borderSoft,
+                RoundedCornerShape(14.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Text(
+            text = palette.label,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = preview.textPrimary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(preview.card)
+                    .border(1.dp, preview.borderSoft, RoundedCornerShape(8.dp)),
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(preview.green),
+            )
+        }
+    }
+}

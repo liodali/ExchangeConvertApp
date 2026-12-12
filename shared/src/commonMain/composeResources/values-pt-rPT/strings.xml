@@ -101,14 +101,22 @@
 
     <!-- ===== Rate alerts ===== -->
     <string name="alerts_header">Escolha a entrega de cada alerta: push do servidor (funciona mesmo com a aplicação fechada) ou verificações no dispositivo.</string>
-    <string name="alerts_empty_message">Acompanhe um par — com push dos nossos servidores ou verificação no dispositivo, a escolha é sua.</string>
+    <string name="alerts_saved_label">ALERTAS GUARDADOS</string>
+    <string name="alerts_empty_title">Fique de olho numa cotação</string>
+    <string name="alerts_empty_message">Crie a sua primeira regra para um par de moedas ou um mercado de metais preciosos.</string>
     <string name="alerts_free_note">Plano gratuito: 1 alerta push (verificado de 2 em 2 h) e até 2 alertas no dispositivo. O login Dinarly desbloqueará mais.</string>
     <string name="alerts_guest_note">Plano gratuito: alertas push verificados de 2 em 2 horas — um alerta push.</string>
     <string name="alerts_push_fallback">Serviço de push inacessível — alerta guardado no dispositivo.</string>
     <string name="alerts_local_deleted">Alerta eliminado.</string>
     <string name="alerts_local_hint">Os alertas push chegam mesmo com a aplicação fechada — use “Mover para push” abaixo de um alerta.</string>
     <string name="alerts_every">De %1$d em %1$d h</string>
-    <string name="alerts_permission_banner">As notificações estão desativadas para esta aplicação — ative-as para receber alertas de cotação.</string>
+    <string name="alerts_desc_periodic">Resumo periódico de %1$d em %1$d h</string>
+    <string name="alerts_status_monitoring">A monitorizar</string>
+    <string name="alerts_delete_title">Eliminar %1$s / %2$s?</string>
+    <string name="alerts_delete_body">Isto remove a regra. Os seus favoritos mantêm-se na sua vista geral.</string>
+    <string name="alerts_delete_confirm">Eliminar alerta</string>
+    <string name="alerts_perm_body">As suas regras de alerta estão guardadas, mas a entrega está desativada.</string>
+    <string name="alerts_save">Guardar alerta</string>
     <string name="alerts_awaiting">A aguardar a primeira verificação em segundo plano</string>
 
     <!-- ===== FAQ ===== -->
@@ -175,4 +183,16 @@
     <string name="gold_loading">A carregar preços do ouro…</string>
     <string name="gold_karat_value_desc">%1$s: %2$s %3$s por %4$s</string>
     <string name="gold_unit_desc">Unidade de massa</string>
+    <string name="rates_intro">Encontre uma cotação. Mantenha os seus favoritos por perto.</string>
+    <string name="rates_search_hint">Pesquisar por nome ou código da moeda</string>
+    <string name="rates_error_body">Verifique a sua ligação e tente novamente. Os seus favoritos e alertas guardados estão seguros.</string>
+    <string name="rates_no_match_body">Tente um nome de moeda, código ISO ou outra grafia.</string>
+    <string name="rates_clear_search">Limpar pesquisa</string>
+    <string name="rates_no_favourites_body">Os mercados marcados aparecem neste filtro. Faça a gestão em Conta.</string>
+    <string name="rates_show_all">Mostrar todas as cotações</string>
+    <string name="home_subtitle">Uma visão focada nos ativos que importam para si.</string>
+    <string name="home_watchlist">A sua lista de acompanhamento</string>
+    <string name="conv_updates_as_you_type">O resultado é atualizado enquanto digita.</string>
+    <string name="conv_disclaimer">Apenas indicativo. Não é realizada qualquer transferência ou negociação.</string>
+    <string name="acct_appearance_desc">O modo do tema e a paleta de cores são independentes.</string>
 </resources>

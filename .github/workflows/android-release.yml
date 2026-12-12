@@ -38,6 +38,13 @@ jobs:
     if: github.repository == 'liodali/ExchangeConvertApp'
     name: Build & upload AAB
     runs-on: ubuntu-latest
+    # GITHUB_TOKEN: only the publish step needs it, to create the GitHub
+    # release. The repository default is read-only, which made that step 403
+    # ("Resource not accessible by integration") after a successful Play
+    # upload (app-v0.20.0-stg+85). Everything else here authenticates with
+    # the Play service-account secret, not this token.
+    permissions:
+      contents: write
     steps:
       # Fail fast, before any secret is materialised: only an ANNOTATED tag
       # whose signature GitHub verified may drive a release.

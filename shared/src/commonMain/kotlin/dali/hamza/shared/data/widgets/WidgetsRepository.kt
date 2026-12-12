@@ -1,6 +1,7 @@
 package dali.hamza.shared.data.widgets
 
 import dali.hamza.shared.data.CurrenciesCatalog
+import dali.hamza.shared.data.favourites.readFavouritePairs
 import dali.hamza.shared.data.network.CurrencyApi
 import dali.hamza.shared.data.storage.ISessionStorage
 import dali.hamza.shared.domain.models.WidgetConfig
@@ -88,11 +89,18 @@ class WidgetsRepository(
      */
     suspend fun refreshSnapshots(): List<WidgetSnapshot> {
         val configs = store.readConfigs()
-        // the DEFAULT grid has no config — it mirrors the Account market
-        // preferences, so those pairs are fetched too or the grid stays "…"
+        // the DEFAULT grid has no config — it mirrors the favourite markets
+        // (favourites first, Phase 4; legacy slots keep pre-favourites
+        // installs working). Capped: an uncapped watchlist must not fan the
+        // snapshot fetches out.
         val defaultGridPairs = storage?.let { s ->
             val base = s.getCurrency().ifBlank { "USD" }
-            s.getMarketPreferences().filter { it != base }.map { base to it }
+            val quotes = readFavouritePairs(s)
+                ?.filter { it.base == base }
+                ?.map { it.quote }
+                ?.take(3)
+                ?: s.getMarketPreferences().filter { it != base }
+            quotes.map { base to it }
         }.orEmpty()
         if (configs.isEmpty() && defaultGridPairs.isEmpty()) return emptyList()
 

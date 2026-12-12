@@ -11,12 +11,14 @@ import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,15 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import dali.hamza.shared.ui.icons.Icons
-import dali.hamza.shared.ui.icons.outlined.Add
-import dali.hamza.shared.ui.icons.outlined.CloudUpload
-import dali.hamza.shared.ui.icons.outlined.DeleteOutline
-import dali.hamza.shared.ui.icons.outlined.NotificationsActive
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -47,7 +46,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +53,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dali.hamza.shared.common.DateUtils
+import dali.hamza.shared.data.alerts.formatPercent
+import dali.hamza.shared.data.alerts.formatRate
 import dali.hamza.shared.domain.models.AlertSource
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.domain.models.RateAlert
@@ -64,17 +65,29 @@ import dali.hamza.shared.ui.components.BentoCard
 import dali.hamza.shared.ui.components.EmptyState
 import dali.hamza.shared.ui.components.LedgerButton
 import dali.hamza.shared.ui.components.LedgerButtonVariant
-import dali.hamza.shared.ui.components.LedgerChip
-import dali.hamza.shared.ui.components.LedgerListRow
 import dali.hamza.shared.ui.components.LedgerTopAppBar
 import dali.hamza.shared.ui.components.ledgerNavClearance
+import dali.hamza.shared.ui.icons.Icons
+import dali.hamza.shared.ui.icons.outlined.Add
+import dali.hamza.shared.ui.icons.outlined.CloudUpload
+import dali.hamza.shared.ui.icons.outlined.DeleteOutline
+import dali.hamza.shared.ui.icons.outlined.NotificationsActive
 import dali.hamza.shared.ui.theme.LedgerColors
+import dali.hamza.shared.ui.theme.LedgerNumeric
 import dali.hamza.shared.ui.viewmodel.RateAlertToggled
 import dali.hamza.shared.ui.viewmodel.RateAlertsMessage
 import dali.hamza.shared.ui.viewmodel.RateAlertsViewModel
 import echangecurrencyapp.shared.generated.resources.Res
-import echangecurrencyapp.shared.generated.resources.alerts_add
 import echangecurrencyapp.shared.generated.resources.alerts_awaiting
+import echangecurrencyapp.shared.generated.resources.alerts_delete_body
+import echangecurrencyapp.shared.generated.resources.alerts_delete_confirm
+import echangecurrencyapp.shared.generated.resources.alerts_delete_title
+import echangecurrencyapp.shared.generated.resources.alerts_desc_periodic
+import echangecurrencyapp.shared.generated.resources.alerts_desc_threshold
+import echangecurrencyapp.shared.generated.resources.alerts_delivery_local
+import echangecurrencyapp.shared.generated.resources.alerts_delivery_push
+import echangecurrencyapp.shared.generated.resources.alerts_empty_message
+import echangecurrencyapp.shared.generated.resources.alerts_empty_title
 import echangecurrencyapp.shared.generated.resources.alerts_every
 import echangecurrencyapp.shared.generated.resources.alerts_free_note
 import echangecurrencyapp.shared.generated.resources.alerts_header
@@ -88,25 +101,24 @@ import echangecurrencyapp.shared.generated.resources.alerts_new
 import echangecurrencyapp.shared.generated.resources.alerts_notified_at
 import echangecurrencyapp.shared.generated.resources.alerts_pair
 import echangecurrencyapp.shared.generated.resources.alerts_paused
-import echangecurrencyapp.shared.generated.resources.alerts_permission_banner
+import echangecurrencyapp.shared.generated.resources.alerts_perm_body
+import echangecurrencyapp.shared.generated.resources.alerts_perm_title
 import echangecurrencyapp.shared.generated.resources.alerts_permission_enable
 import echangecurrencyapp.shared.generated.resources.alerts_push_fallback
 import echangecurrencyapp.shared.generated.resources.alerts_resumed
+import echangecurrencyapp.shared.generated.resources.alerts_saved_label
 import echangecurrencyapp.shared.generated.resources.alerts_server_deleted
 import echangecurrencyapp.shared.generated.resources.alerts_server_section
+import echangecurrencyapp.shared.generated.resources.alerts_status_monitoring
+import echangecurrencyapp.shared.generated.resources.alerts_status_paused
 import echangecurrencyapp.shared.generated.resources.alerts_threshold_value
 import echangecurrencyapp.shared.generated.resources.alerts_title
-import echangecurrencyapp.shared.generated.resources.alerts_usage
-import echangecurrencyapp.shared.generated.resources.alerts_empty_message
-import echangecurrencyapp.shared.generated.resources.alerts_empty_title
+import echangecurrencyapp.shared.generated.resources.common_cancel
 import echangecurrencyapp.shared.generated.resources.common_delete
-import dali.hamza.shared.common.DateUtils
-import dali.hamza.shared.data.alerts.formatPercent
-import dali.hamza.shared.data.alerts.formatRate
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * Rate Alerts (pushed route from Account) — manage the tier-capped
@@ -121,6 +133,10 @@ fun RateAlertsScreen(
     onBack: () -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    // the swipe-revealed delete only OPENS the confirmation sheet — the rule
+    // leaves its engine after the confirm tap (one sheet at a time; the sheet
+    // closes immediately and the in-flight spinner stays on the revealed row)
+    var pendingDelete by remember { mutableStateOf<RateAlert?>(null) }
     // each engine has its own cap — the dialog owns the per-delivery UX
     val serverAtCap = viewModel.serverAlerts.size >= viewModel.maxServerAlerts
     val localAtCap = viewModel.localAlerts.size >= viewModel.maxLocalAlerts
@@ -170,7 +186,16 @@ fun RateAlertsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = LedgerColors.TextTertiary,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
+
+            // honest per-engine usage — no unified quota anywhere
+            QuotaCard(
+                localCount = viewModel.localAlerts.size,
+                localMax = viewModel.maxLocalAlerts,
+                serverCount = viewModel.serverAlerts.size,
+                serverMax = viewModel.maxServerAlerts,
+            )
+            Spacer(Modifier.height(16.dp))
 
             if (!viewModel.permissionGranted && viewModel.alerts.isNotEmpty()) {
                 PermissionBanner(onEnable = viewModel::requestPermission)
@@ -204,22 +229,14 @@ fun RateAlertsScreen(
                     title = stringResource(Res.string.alerts_empty_title),
                     message = stringResource(Res.string.alerts_empty_message),
                     icon = Icons.Outlined.NotificationsActive,
-                    iconTint = LedgerColors.Blue,
+                    iconTint = LedgerColors.Green,
                     actionLabel = stringResource(Res.string.alerts_new),
                     onAction = { showAddDialog = true },
                 )
             } else {
                 // two engines, two sections — an alert lives in exactly one
                 if (viewModel.serverAlerts.isNotEmpty()) {
-                    SectionHeader(
-                        title = stringResource(Res.string.alerts_server_section),
-                        usage = stringResource(
-                            Res.string.alerts_usage,
-                            viewModel.serverAlerts.size,
-                            viewModel.maxServerAlerts,
-                        ),
-                        atCap = serverAtCap,
-                    )
+                    SectionLabel(title = stringResource(Res.string.alerts_server_section))
                     Spacer(Modifier.height(12.dp))
                     BentoCard {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -228,7 +245,7 @@ fun RateAlertsScreen(
                                     AlertRow(
                                         alert = alert,
                                         onToggle = { viewModel.setEnabled(alert, it) },
-                                        onDelete = { viewModel.removeAlert(alert) },
+                                        onDelete = { pendingDelete = alert },
                                         deleting = viewModel.deletingKey == "${alert.source}:${alert.id}",
                                     )
                                 }
@@ -238,15 +255,7 @@ fun RateAlertsScreen(
                     Spacer(Modifier.height(24.dp))
                 }
                 if (viewModel.localAlerts.isNotEmpty()) {
-                    SectionHeader(
-                        title = stringResource(Res.string.alerts_local_section),
-                        usage = stringResource(
-                            Res.string.alerts_usage,
-                            viewModel.localAlerts.size,
-                            viewModel.maxLocalAlerts,
-                        ),
-                        atCap = localAtCap,
-                    )
+                    SectionLabel(title = stringResource(Res.string.alerts_local_section))
                     // exactly the "locals but nothing pushed" case: nudge
                     // the upgrade the tier still has room for
                     if (viewModel.serverAlerts.isEmpty() && !serverAtCap) {
@@ -265,7 +274,7 @@ fun RateAlertsScreen(
                                     AlertRow(
                                         alert = alert,
                                         onToggle = { viewModel.setEnabled(alert, it) },
-                                        onDelete = { viewModel.removeAlert(alert) },
+                                        onDelete = { pendingDelete = alert },
                                         deleting = viewModel.deletingKey == "${alert.source}:${alert.id}",
                                         onConvertToPush = if (!serverAtCap) {
                                             { viewModel.convertToPush(alert) }
@@ -306,6 +315,17 @@ fun RateAlertsScreen(
         )
     }
 
+    pendingDelete?.let { alert ->
+        DeleteConfirmSheet(
+            alert = alert,
+            onConfirm = {
+                pendingDelete = null
+                viewModel.removeAlert(alert)
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+
     if (showAddDialog) {
         AddRateAlertDialog(
             currencies = currencies,
@@ -325,32 +345,95 @@ fun RateAlertsScreen(
     }
 }
 
-/** Small label-over-content header for the two alert sections. */
+/**
+ * Honest usage card under the header caption: one row per engine
+ * (On device / Push), each with its own "x / y" count and slim progress
+ * bar. Gold marks the engine at its cap — never a unified quota.
+ */
 @Composable
-private fun SectionHeader(title: String, usage: String, atCap: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+private fun QuotaCard(
+    localCount: Int,
+    localMax: Int,
+    serverCount: Int,
+    serverMax: Int,
+) {
+    BentoCard(
         modifier = Modifier.fillMaxWidth(),
+        fill = LedgerColors.GreenSoft,
+        cornerRadius = 16.dp,
+        padding = PaddingValues(16.dp),
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = LedgerColors.TextSecondary,
-            modifier = Modifier.weight(1f),
+            text = stringResource(Res.string.alerts_saved_label),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = LedgerColors.TextMuted,
         )
-        Text(
-            text = usage,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (atCap) LedgerColors.Gold else LedgerColors.TextTertiary,
+        Spacer(Modifier.height(12.dp))
+        QuotaRow(
+            label = stringResource(Res.string.alerts_local_section),
+            count = localCount,
+            max = localMax,
+        )
+        Spacer(Modifier.height(10.dp))
+        QuotaRow(
+            label = stringResource(Res.string.alerts_server_section),
+            count = serverCount,
+            max = serverMax,
         )
     }
 }
 
+/** One engine's honest usage line: label, "x / y" count and a 4dp bar. */
+@Composable
+private fun QuotaRow(label: String, count: Int, max: Int) {
+    val atCap = count >= max
+    val accent = if (atCap) LedgerColors.Gold else LedgerColors.Green
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = LedgerColors.TextSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "$count / $max",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = LedgerNumeric,
+                ),
+                color = accent,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { count / max.toFloat() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp)),
+            color = accent,
+            trackColor = LedgerColors.Canvas,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+    }
+}
+
+/** Small-caps section label above an alert list (usage moved to the quota card). */
+@Composable
+private fun SectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = LedgerColors.TextSecondary,
+    )
+}
+
+/** Delivery-off card: headline + body + the Enable action (Gold-tinted). */
 @Composable
 private fun PermissionBanner(onEnable: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -358,16 +441,72 @@ private fun PermissionBanner(onEnable: () -> Unit) {
             .padding(16.dp),
     ) {
         Text(
-            text = stringResource(Res.string.alerts_permission_banner),
-            style = MaterialTheme.typography.bodySmall,
-            color = LedgerColors.Gold,
-            modifier = Modifier.weight(1f),
+            text = stringResource(Res.string.alerts_perm_title),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = LedgerColors.TextPrimary,
         )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(Res.string.alerts_perm_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = LedgerColors.TextTertiary,
+        )
+        Spacer(Modifier.height(12.dp))
         LedgerButton(
             text = stringResource(Res.string.alerts_permission_enable),
             onClick = onEnable,
             variant = LedgerButtonVariant.TONAL,
+            modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/**
+ * Delete confirmation (design 04.4) — the swipe-revealed delete opens this
+ * sheet first; the rule is only removed after the explicit confirm tap.
+ * Favourites are a separate watchlist and are never touched by alerts.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteConfirmSheet(
+    alert: RateAlert,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .navigationBarsPadding(),
+        ) {
+            Text(
+                text = stringResource(Res.string.alerts_delete_title, alert.base, alert.quote),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = LedgerColors.TextPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.alerts_delete_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LedgerColors.TextSecondary,
+            )
+            Spacer(Modifier.height(24.dp))
+            LedgerButton(
+                text = stringResource(Res.string.alerts_delete_confirm),
+                onClick = onConfirm,
+                variant = LedgerButtonVariant.DESTRUCTIVE,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            LedgerButton(
+                text = stringResource(Res.string.common_cancel),
+                onClick = onDismiss,
+                variant = LedgerButtonVariant.TONAL,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -379,10 +518,11 @@ private val AlertRevealWidth = 72.dp
 
 /**
  * One alert row. Swiping **right → left** reveals a delete strip that
- * stays open until tapped — the delete happens only on that explicit
- * click (push rows DELETE on the server via [RateAlertsViewModel.removeAlert]'s
- * source dispatch). On-device rows below the push cap also show a compact
- * "Move to push" action under the content.
+ * stays open until tapped — the tap opens the confirmation sheet, the
+ * delete happens only after that confirm (push rows DELETE on the server
+ * via [RateAlertsViewModel.removeAlert]'s source dispatch; the spinner on
+ * the revealed button covers the round-trip). On-device rows below the
+ * push cap also show a compact "Move to push" action under the content.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -414,7 +554,7 @@ private fun AlertRow(
 
     Box(modifier = Modifier.fillMaxWidth()) {
         // revealed action — anchored to the right edge; a solid red
-        // circular button (no strip tint), tap it to confirm the delete
+        // circular button (no strip tint), tap it to open the confirm sheet
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -471,21 +611,48 @@ private fun AlertRow(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                // mode chip gets its own line above the pair — matches the
-                // design's small-label-over-content pattern (Heading 3)
-                LedgerChip(
-                    text = modeChipLabel(alert),
-                    tint = if (alert.mode == RateAlertMode.THRESHOLD) {
-                        LedgerColors.Gold
-                    } else {
-                        LedgerColors.Blue
-                    },
-                    cornerRadius = 6.dp,
-                )
                 Text(
                     text = stringResource(Res.string.alerts_pair, alert.base, alert.quote),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = LedgerColors.TextPrimary,
+                )
+                // human mode description (what the rule does)
+                Text(
+                    text = when (alert.mode) {
+                        RateAlertMode.THRESHOLD -> stringResource(
+                            Res.string.alerts_desc_threshold,
+                            formatPercent(alert.thresholdPercent),
+                        )
+                        RateAlertMode.PERIODIC -> stringResource(
+                            Res.string.alerts_desc_periodic,
+                            alert.intervalMinutes / 60,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LedgerColors.TextSecondary,
+                )
+                // delivery + mode summary, mint accent
+                Text(
+                    text = stringResource(
+                        if (alert.source == AlertSource.SERVER) {
+                            Res.string.alerts_delivery_push
+                        } else {
+                            Res.string.alerts_delivery_local
+                        },
+                    ) + " · " + modeChipLabel(alert),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = LedgerColors.Green,
+                )
+                Text(
+                    text = stringResource(
+                        if (alert.enabled) {
+                            Res.string.alerts_status_monitoring
+                        } else {
+                            Res.string.alerts_status_paused
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LedgerColors.TextTertiary,
                 )
                 alert.lastRate?.let { rate ->
                     Text(
@@ -517,20 +684,20 @@ private fun AlertRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(LedgerColors.Blue.copy(alpha = 0.10f))
+                            .background(LedgerColors.GreenSoft)
                             .clickable { onConvertToPush() }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CloudUpload,
                             contentDescription = null,
-                            tint = LedgerColors.Blue,
+                            tint = LedgerColors.Green,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = stringResource(Res.string.alerts_move_to_push),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = LedgerColors.Blue,
+                            color = LedgerColors.Green,
                         )
                     }
                 }
@@ -558,4 +725,3 @@ private fun modeChipLabel(alert: RateAlert): String = when (alert.mode) {
         formatPercent(alert.thresholdPercent),
     )
 }
-

@@ -24,7 +24,7 @@ fun UpdateDialogs(
 ) {
     // Sovereign Ledger canvas tones (same values MainActivity paints the
     // window with pre-Compose).
-    val canvas = if (dark) Color(0xFF0E0E0E) else Color(0xFFF5F7F2)
+    val canvas = if (dark) Color(0xFF121A1D) else Color(0xFFF5F7F2)
     val onCanvas = if (dark) Color(0xFFF4F2EC) else Color(0xFF191C1A)
     val accent = Color(0xFF1F93FF) // Play blue — signals "store action"
 
