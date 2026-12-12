@@ -180,7 +180,10 @@ class RatesViewModel(private val repository: IRepository) {
         val today = DateUtils.epochDayOf(nowMillis())
         val from = DateUtils.toIsoDate(today - 2)
         val to = DateUtils.toIsoDate(today)
-        val response = repository.getHistoricalRates(base, symbols.take(MAX_DELTA_SYMBOLS), from, to)
+        // the whole fiat list — one batched historic call (Frankfurter), so
+        // the marquee pairs (EUR/GBP/MAD…) beyond the first 30 alphabetical
+        // codes still get their day change
+        val response = repository.getHistoricalRates(base, symbols, from, to)
         return when (response) {
             is MyResponse.Success -> response.data.mapNotNull { (symbol, series) ->
                 val first = series.firstOrNull()?.rate ?: return@mapNotNull null
@@ -194,6 +197,5 @@ class RatesViewModel(private val repository: IRepository) {
 
     companion object {
         const val DEFAULT_BASE = "USD"
-        private const val MAX_DELTA_SYMBOLS = 30
     }
 }
