@@ -849,11 +849,15 @@ final class ShowcaseCaptureUITests: XCTestCase {
         print("MILESTONE shot=02-rates")
         try shoot("02-rates")
 
-        // crypto preview segment (case 01.6)
-        tap(waitText("Crypto", timeout: 10))
-        waitText("Preview only", timeout: 10)
-        print("MILESTONE shot=03-crypto")
-        try shoot("03-crypto")
+        // metals: the gold karat grid + the silver/platinum strip
+        // (design cases 01.5 / 02.2 — live precious-metal rates)
+        tap(waitText("Precious metals", timeout: 10))
+        waitText("24K", timeout: 20)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
+        print("MILESTONE shot=03-metals")
+        try shoot("03-metals")
+        // back to the Rates root — the bar returns for the next tab hop
+        tap(waitText("Back", timeout: 10))
 
         goto("converter")
         Thread.sleep(forTimeInterval: 2)

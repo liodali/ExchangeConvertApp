@@ -32,7 +32,7 @@ let textMuted = NSColor(srgbRed: 0x8F / 255, green: 0xA6 / 255, blue: 0x9B / 255
 let captions: [String: (headline: String, sub: String)] = [
     "01": ("Markets at a glance", "Watchlist, gold and metals — live together."),
     "02": ("Every rate, one page", "Search 170+ currencies, 7-day change inline."),
-    "03": ("Crypto, previewing", "A structured preview while the feed connects."),
+    "03": ("Gold, karat by karat", "Live precious-metal rates per gram and troy ounce."),
     "04": ("Convert with confidence", "Currencies, gold and metals in one flow."),
     "05": ("Make it yours", "Palettes, languages, privacy — on-device."),
     "06": ("Alerts that watch for you", "On-device or server push — your rules."),

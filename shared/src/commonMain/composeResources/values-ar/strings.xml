@@ -438,14 +438,6 @@
     <string name="rates_intro">ابحث عن سعر. أبقِ المفضلة لديك قريبة.</string>
     <string name="rates_search_hint">ابحث بالاسم أو رمز العملة</string>
     <string name="rates_seg_currencies">العملات</string>
-    <string name="rates_seg_crypto">عملات رقمية · قريبًا</string>
-    <string name="rates_crypto_banner_title">معاينة فقط · غير متصل</string>
-    <string name="rates_crypto_banner_body">أسعار العملات الرقمية تصل مع تكامل خلفي مستقبلي.</string>
-    <string name="rates_crypto_quote_label">عملة التسعير: USD</string>
-    <string name="rates_crypto_per_coin">لكل عملة واحدة</string>
-    <string name="rates_crypto_assets">الأصول الرقمية</string>
-    <string name="rates_crypto_soon">قريبًا</string>
-    <string name="rates_crypto_footnote">عرض بيانات مستقبلي فقط. لا محفظة ولا تداول.</string>
     <string name="rates_filter_favourites">المفضلة</string>
     <string name="rates_table_equals">1 %1$s يساوي</string>
     <string name="rates_table_change">تغير اليوم</string>

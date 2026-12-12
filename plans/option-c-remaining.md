@@ -61,7 +61,7 @@ truthfulness rules) and [`../docs/option-c-navigation.md`](../docs/option-c-navi
 | --- | --- | --- |
 | 1D intraday curve + high/low (`03.1`) | No intraday endpoint | Daily ranges only |
 | Long metal history (1M–1Y–ALL) | Yahoo futures reference depth unverified | Gate ranges per asset class after a depth probe |
-| Crypto quotes (`01.6`) | No crypto latest/history endpoints | "Preview only · not connected" (shipped) |
+| Crypto quotes (`01.6`) | No crypto latest/history endpoints | Hidden entirely per product decision (the honest "preview" segment shipped, then was removed — reintroduce only with real rates) |
 | True realtime / LIVE tier | Freshest data is periodic (Beacon hourly, OXR backup, daily overnight) | Chips keep the last-refresh framing |
 | Unified "3 of 3" alert quota (`03.5`) | Guest push cap = 1; needs tier change + cross-source accounting + offline-unknown handling | Honest per-engine counters (option 3, shipped) |
 | Paid (SOVEREIGN) alert cadences | `serverIntervalsForTier` paid = TBD; tier+auth work pending | Sheet offers guest/logged cadences only |

@@ -437,14 +437,6 @@
     <string name="rates_intro">Trova un tasso. Tieni i tuoi preferiti a portata di mano.</string>
     <string name="rates_search_hint">Cerca per nome o codice valuta</string>
     <string name="rates_seg_currencies">Valute</string>
-    <string name="rates_seg_crypto">Cripto · presto</string>
-    <string name="rates_crypto_banner_title">Solo anteprima · non collegato</string>
-    <string name="rates_crypto_banner_body">I tassi crypto arriveranno con una futura integrazione backend.</string>
-    <string name="rates_crypto_quote_label">Valuta di quotazione: USD</string>
-    <string name="rates_crypto_per_coin">Per 1 moneta</string>
-    <string name="rates_crypto_assets">Asset digitali</string>
-    <string name="rates_crypto_soon">Presto</string>
-    <string name="rates_crypto_footnote">Solo visualizzazione dati futura. Nessun wallet, nessun trading.</string>
     <string name="rates_filter_favourites">Preferiti</string>
     <string name="rates_table_equals">1 %1$s EQUIVALE A</string>
     <string name="rates_table_change">VARIAZIONE GIORNALIERA</string>
