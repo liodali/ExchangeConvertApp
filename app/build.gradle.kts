@@ -131,6 +131,9 @@ android {
             // initWith does not reliably inherit AGP release-only tasks in
             // the deprecated Project.android DSL, so restate them.
             isMinifyEnabled = true
+            // strips unused resources after R8 — the AAB otherwise carries
+            // every drawable/layout from the legacy app + widget sources
+            isShrinkResources = true
             ndk {
                 debugSymbolLevel = "FULL"
             }
@@ -150,6 +153,9 @@ android {
                 debugSymbolLevel = "FULL"
             }
             isMinifyEnabled = true
+            // strips unused resources after R8 — the AAB otherwise carries
+            // every drawable/layout from the legacy app + widget sources
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
