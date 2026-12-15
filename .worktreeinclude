@@ -90,7 +90,9 @@ qa
 # must stay empty until `git submodule update --init exchange-api` has run (git clone
 # refuses a non-empty destination). So, AFTER the worktree exists:
 #   1. git submodule update --init exchange-api
-#   2. copy these git-ignored, local-only files from the main checkout's exchange-api/:
-#        .env   staging.env   key.properties   .openship/project.json
-#        db/.env   db/.env.pgadmin   db/.env_dev
-#        deploy/.env   deploy/tls/out/   deploy/ansible/   (never deploy/ansible/.venv/)
+#   2. copy the git-ignored, local-only files listed in the submodule's OWN tracked
+#      `exchange-api/.worktreeinclude` (single source of truth) from the main
+#      checkout's exchange-api/: .env  staging.env  key.properties  plans/
+#      .openship/project.json  db/.env  db/.env.pgadmin  db/.env_dev
+#      deploy/.env  deploy/tls/out/  deploy/ansible/  (never deploy/ansible/.venv/)
+#      tools/org-browser-poc/  (never node_modules/)
