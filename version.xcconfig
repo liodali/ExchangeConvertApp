@@ -21,6 +21,10 @@
 //       alerts restyle, crypto preview, Gold refetch fix, native bar
 //       production cutover. This file flips back to the Android
 //       sequence (88+) after the next Android tag.
+//  PROD ROUND (post-0.20.0): crypto hidden entirely, Gold/Metals in the
+//       showcase, Rates day change uncapped, resource shrinking on.
+//       ANDROID PROD FIRST: app-v0.20.0+88 (Play highest 87) — then the
+//       file flips to the iOS sequence (105) for ios-v0.20.0+105.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -40,4 +44,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 104
+CURRENT_PROJECT_VERSION = 88
