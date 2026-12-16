@@ -571,47 +571,50 @@ private fun MarketOverviewSection(
 
     // long-press drag reordering lives in Onboarding + Account → Market
     // Preferences (same persisted order); Home cards just render it.
-    // Expanded (iPad): snapshot strip — the cards share one row and act as
-    // a selector for the detail panel when onSelectQuote is set.
+    // Expanded (iPad): ONE selected market card at full column width —
+    // the other markets live in "Your markets" (FavoritesPanel) and
+    // switching there swaps this card. Squeezing all cards into the
+    // column collapsed their titles to vertical letter stacks.
     if (expanded) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pairCards.forEach { card ->
-                val hasAlert = card.quote in alertedQuotes
-                val isSelected = onSelectQuote != null && card.quote == selectedQuote
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(
-                                    width = 1.5.dp,
-                                    color = LedgerColors.Green,
-                                    shape = RoundedCornerShape(16.dp),
-                                )
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .then(
-                            if (onSelectQuote != null) {
-                                Modifier.clickable { onSelectQuote(card.quote) }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    PairCard(
-                        card = card,
-                        base = base,
-                        hasAlert = hasAlert,
-                        onAlert = {
-                            if (hasAlert) onOpenRateAlerts() else onAddAlert(card.quote)
+        val shown = listOfNotNull(
+            pairCards.firstOrNull { it.quote == selectedQuote } ?: pairCards.firstOrNull()
+        )
+        shown.forEach { card ->
+            val hasAlert = card.quote in alertedQuotes
+            val isSelected = onSelectQuote != null && card.quote == selectedQuote
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(
+                                width = 1.5.dp,
+                                color = LedgerColors.Green,
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                        } else {
+                            Modifier
                         },
-                        chartStyle = chartStyle,
-                        historyLoading = historyLoading,
                     )
-                }
+                    .then(
+                        if (onSelectQuote != null) {
+                            Modifier.clickable { onSelectQuote(card.quote) }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
+                PairCard(
+                    card = card,
+                    base = base,
+                    hasAlert = hasAlert,
+                    onAlert = {
+                        if (hasAlert) onOpenRateAlerts() else onAddAlert(card.quote)
+                    },
+                    chartStyle = chartStyle,
+                    historyLoading = historyLoading,
+                )
             }
         }
     } else {

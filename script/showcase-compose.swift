@@ -187,9 +187,10 @@ func compose(prefix: String, shotPath: URL, outPath: URL) {
     }
 
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    // App Store Connect rejects PNGs with an alpha channel — render opaque
     let ctx = CGContext(
         data: nil, width: Int(canvasW), height: Int(canvasH), bitsPerComponent: 8, bytesPerRow: 0,
-        space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        space: space, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
     )!
 
     // canvas gradient
