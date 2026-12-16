@@ -28,7 +28,7 @@ struct Preset {
 
 let presets: [String: Preset] = [
     // App Store REQUIRED medium-display iPhone slot: 1206×2622 (also 1179×2556)
-    "iphone-medium": Preset(width: 1206, height: 2622, margin: 92, shotTop: 585,
+    "iphone-medium": Preset(width: 1206, height: 2622, margin: 92, shotTop: 640,
                             cornerRadius: 70, eyebrowSize: 35, headlineSize: 92,
                             subSize: 42, eyebrowTracking: 13),
     // App Store 6.9" iPhone (optional slot): 1320×2868 (also 1290×2796, 1260×2736)
@@ -91,7 +91,9 @@ for arg in args.dropFirst(3) where arg.contains("=") {
 canvasW = preset.width
 canvasH = preset.height
 margin = preset.margin
-shotTop = preset.shotTop
+// design-space value: scale it like the caption baselines, otherwise the
+// iPad preset's shot (top edge 660) covers the scaled sub-caption (836)
+shotTop = preset.shotTop * preset.width / 1320
 cornerRadius = preset.cornerRadius
 
 func loadFonts() {
