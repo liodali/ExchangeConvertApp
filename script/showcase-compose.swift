@@ -91,7 +91,7 @@ for arg in args.dropFirst(3) where arg.contains("=") {
 canvasW = preset.width
 canvasH = preset.height
 margin = preset.margin
-shotTop = preset.shotTop
+shotTop = preset.shotTop * scale
 cornerRadius = preset.cornerRadius
 
 func loadFonts() {
@@ -143,9 +143,20 @@ func widthOf(_ text: String, font: CTFont, tracking: CGFloat = 0) -> CGFloat {
 // MARK: rounded screenshot
 
 func drawShot(_ image: NSImage, ctx: CGContext) {
-    let width = canvasW - margin * 2
-    let height = width * image.size.height / image.size.width
-    let rect = CGRect(x: margin, y: canvasH - shotTop - height, width: width, height: height)
+    // fit the WHOLE screenshot into the space below the captions, centered:
+    // tall phone captures at wide presets otherwise overflow the canvas top
+    // and bury the captions under the device plate (the iPad mis-alignment)
+    let availTop = shotTop
+    let availHeight = canvasH - availTop
+    let aspect = image.size.height / image.size.width
+    var width = canvasW - margin * 2
+    var height = width * aspect
+    if height > availHeight {
+        height = availHeight
+        width = height / aspect
+    }
+    let x = (canvasW - width) / 2
+    let rect = CGRect(x: x, y: canvasH - availTop - height, width: width, height: height)
     let rounded = CGPath(roundedRect: rect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
 
     // drop shadow plate (drawn behind the clipped image)
