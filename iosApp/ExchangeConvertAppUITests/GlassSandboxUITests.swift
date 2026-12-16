@@ -765,6 +765,12 @@ final class ShowcaseCaptureUITests: XCTestCase {
             shotDirectory = URL(fileURLWithPath: path, isDirectory: true)
         }
         app.launch()
+        // Fresh installs land on onboarding with defaults pre-selected
+        // (EUR/GBP/MAD) — one Continue completes it; existing installs
+        // skip straight to Home.
+        if label("Choose your markets").waitForExistence(timeout: 8) {
+            waitText("Continue", timeout: 60).tap()
+        }
         // Compose's first Debug frame takes several seconds; Home is settled
         // once its headline section exists. Home restores scroll position,
         // so return to the top before the first capture.
@@ -826,7 +832,16 @@ final class ShowcaseCaptureUITests: XCTestCase {
     }
 
     private func goto(_ route: String) {
-        tab(route).tap()
+        // phone: bottom bar items carry `nav.<route>` identifiers; iPad's
+        // rail items expose their localized label as contentDescription
+        let byId = app.buttons["nav.\(route)"]
+        if byId.waitForExistence(timeout: 3), byId.isHittable {
+            byId.tap()
+        } else {
+            let names = ["home": "Home", "rates": "Rates",
+                         "converter": "Convert", "account": "Account"]
+            tap(waitText(names[route] ?? route, timeout: 10))
+        }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
     }
 
