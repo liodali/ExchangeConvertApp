@@ -46,3 +46,5 @@ iosApp/build
 # message with script/whatsnew.py. whatsnew/ is its generated output.
 /whatsnew.xml
 /whatsnew/
+# store showcase captures and composed frames (local, regenerated via the capture pipeline)
+showcase/

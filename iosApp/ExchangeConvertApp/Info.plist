@@ -3,6 +3,8 @@
 <plist version="1.0">
 <dict>
 	<!-- Only exempt encryption is used (HTTPS through Apple's networking stack). -->
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Required by Compose Multiplatform (high refresh rate support).

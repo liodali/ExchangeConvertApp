@@ -27,10 +27,14 @@ struct Preset {
 }
 
 let presets: [String: Preset] = [
-    // App Store 6.9" iPhone (required size)
+    // App Store 6.9" iPhone (optional slot): 1320×2868 (also 1290×2796, 1260×2736)
     "iphone": Preset(width: 1320, height: 2868, margin: 100, shotTop: 640,
                      cornerRadius: 76, eyebrowSize: 38, headlineSize: 100,
                      subSize: 46, eyebrowTracking: 14),
+    // App Store REQUIRED medium-display iPhone slot: 1206×2622 (also 1179×2556)
+    "iphone-medium": Preset(width: 1206, height: 2622, margin: 92, shotTop: 585,
+                            cornerRadius: 70, eyebrowSize: 35, headlineSize: 92,
+                            subSize: 42, eyebrowTracking: 13),
     // App Store 13" iPad Pro (required size)
     "ipad": Preset(width: 2064, height: 2752, margin: 170, shotTop: 660,
                    cornerRadius: 96, eyebrowSize: 54, headlineSize: 150,
