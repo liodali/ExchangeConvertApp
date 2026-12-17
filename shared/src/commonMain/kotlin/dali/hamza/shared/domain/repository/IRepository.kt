@@ -25,21 +25,29 @@ interface IRepository {
      */
     suspend fun saveListCurrencies(): Flow<MyResponse<List<Currency>>>
 
+    // ---- live rates -------------------------------------------------------
+    // All of these read ONE shared hourly cache
+    // (dali.hamza.shared.data.rates.RatesSnapshotStore): snapshots are kept
+    // per base, simultaneous callers share a single fetch, a snapshot is
+    // reused only until the backend's own source expiry, and a failed
+    // refresh serves the previous snapshot marked `ExchangeRate.stale`.
+
     /**
-     * Fetch latest rates of the current currency from the API and store them locally
-     * (rate-limited: refreshes at most every [REFRESH_INTERVAL_MS])
+     * Make sure a fresh snapshot of the stored base exists — fetched only
+     * when the cached one is missing or expired.
      */
     suspend fun saveExchangeRatesOfCurrentCurrency()
 
     /**
-     * Get list of exchange rates for the stored base currency,
-     * with [amount] applied to each rate
+     * Rates of the stored base currency from the shared cache, with [amount]
+     * applied to each rate. An error only when nothing can be shown.
      */
     suspend fun getListRatesCurrencies(amount: Double): MyResponse<List<ExchangeRate>>
 
     /**
-     * Live rates for an explicit [base] (not the stored session base).
-     * Detail screens use this when the viewed pair differs from Home.
+     * Rates for an explicit [base] (not the stored session base), from the
+     * same shared cache — screens whose base differs from Home (Rates,
+     * History) reuse what that base already fetched this hour.
      */
     suspend fun getRatesForBase(base: String): MyResponse<List<ExchangeRate>>
 
@@ -75,7 +83,8 @@ interface IRepository {
     suspend fun setCurrentCurrency(value: String)
 
     /**
-     * Force a refresh of the exchange rates, bypassing the rate-limit cache
+     * Manual refresh. It follows the same policy as every screen: a snapshot
+     * that is still fresh is kept, an expired one is fetched again.
      */
     suspend fun refreshExchangeRates()
 

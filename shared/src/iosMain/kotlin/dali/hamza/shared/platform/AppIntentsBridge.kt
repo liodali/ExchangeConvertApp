@@ -159,8 +159,9 @@ object AppIntentsBridge {
 
     /**
      * Live rates of [base] (defaults to the user's base) against all or
-     * [symbols] currencies. Cache-first when [base] matches the user's base
-     * (respects the tier refresh window), live API otherwise.
+     * [symbols] currencies — served from the app's shared hourly rates cache
+     * whatever the base: a snapshot a base fetched this hour is reused, not
+     * re-fetched, exactly like the screens.
      */
     suspend fun rates(base: String?, symbols: List<String>?): RatesResult {
         val repo = repository() ?: return RatesResult(base ?: "", emptyList(), notReady())
@@ -180,7 +181,12 @@ object AppIntentsBridge {
                 else -> return RatesResult(resolvedBase, emptyList(), "Rates unavailable for $resolvedBase.")
             }
         } else {
-            api()?.getLiveRates(resolvedBase)?.getOrNull()?.rates.orEmpty()
+            when (val response = repo.getRatesForBase(resolvedBase)) {
+                is MyResponse.Success -> response.data.associate { it.name to it.rate }
+                // nothing stored and the refresh failed: the same honest "no
+                // rates" as before, never an invented price
+                else -> emptyMap()
+            }
         }
         if (raw.isEmpty()) {
             return RatesResult(resolvedBase, emptyList(), "No rates stored for $resolvedBase — try again later.")

@@ -31,6 +31,19 @@ data class LatestRatesDataAPI(
 )
 
 /**
+ * One `/latest` response as a whole: the payload plus the freshness the
+ * backend attached to it in a response header (never part of the JSON body).
+ *
+ * [maxAgeMs] is how long the backend's contributing provider snapshot stays
+ * fresh, measured on the SERVER's clock when it answered — a duration, so a
+ * wrong device clock cannot stretch it. Null means the backend did not say.
+ */
+data class LiveRates(
+    val data: LatestRatesDataAPI,
+    val maxAgeMs: Long?,
+)
+
+/**
  * GET /historic?base=&symbol=&from=&to= — daily series for one pair.
  * `rates` is keyed by ISO date: {"2026-09-02": {"USD": 0.3435}, ...}
  */

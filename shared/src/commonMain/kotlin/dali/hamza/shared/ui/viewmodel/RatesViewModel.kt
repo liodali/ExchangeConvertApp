@@ -4,6 +4,7 @@ import dali.hamza.shared.common.DateUtils
 import dali.hamza.shared.common.nowMillis
 import dali.hamza.shared.data.favourites.FavouritePair
 import dali.hamza.shared.domain.models.Currency
+import dali.hamza.shared.domain.models.ExchangeRate
 import dali.hamza.shared.domain.models.MyResponse
 import dali.hamza.shared.domain.repository.IRepository
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +23,8 @@ data class RatesQuote(
     /** Localised display name when the catalog has one; the code otherwise. */
     val name: String,
     val rate: Double,
-    /** Day-over-day change in percent from the daily series; null when unknown. */
+    /** Day-over-day change in percent from the daily series: null while it is
+     *  still being computed (prices land first) or when it is unknown. */
     val changePercent: Double?,
     val isFavourite: Boolean,
 )
@@ -33,7 +35,11 @@ data class RatesUiState(
     val isLoading: Boolean = false,
     /** Nothing can be shown for this base: the load failed with no cached rows. */
     val error: Boolean = false,
-    /** Rows of an earlier successful load are shown, but the latest refresh failed. */
+    /**
+     * The prices on screen may be old: rows of an earlier load are kept after
+     * a failed refresh, or the stored snapshot had expired and could not be
+     * refreshed.
+     */
     val isStale: Boolean = false,
 ) {
     val hasQuotes: Boolean get() = quotes.isNotEmpty()
@@ -53,6 +59,9 @@ class RatesViewModel(private val repository: IRepository) {
 
     /** Cancels the in-flight load so a base switch cannot race an older one. */
     private var loadJob: Job? = null
+
+    /** Identifies the newest load: day changes of a superseded one are dropped. */
+    private var loadGeneration = 0L
 
     /** Pair keys ("BASE/QUOTE") currently favourited — direction matters. */
     private var favourites: Set<String> = emptySet()
@@ -138,29 +147,27 @@ class RatesViewModel(private val repository: IRepository) {
     private fun load() {
         val base = _state.value.base
         loadJob?.cancel()
+        val generation = ++loadGeneration
         _state.update { it.copy(isLoading = true) }
         loadJob = viewModelScope.launch {
-            val currentFavourites = favourites
-            val currentNames = names
-            val response = repository.getRatesForBase(base)
-            when (response) {
+            when (val response = repository.getRatesForBase(base)) {
                 is MyResponse.Success -> {
-                    val rows = response.data
-                    val deltas = deltas(base, rows.map { it.name })
-                    val quotes = rows
-                        .filter { it.name != base && it.rate > 0.0 }
-                        .map { row ->
-                            RatesQuote(
-                                code = row.name,
-                                name = currentNames[row.name] ?: row.name,
-                                rate = row.rate,
-                                changePercent = deltas[row.name],
-                                isFavourite = "$base/${row.name}" in currentFavourites,
-                            )
-                        }
+                    // Prices land first: the list is complete and usable
+                    // before any day change is known (they show as unknown).
+                    val quotes = quotes(base, response.data, changes = emptyMap())
                     _state.update {
-                        it.copy(quotes = quotes, isLoading = false, error = quotes.isEmpty(), isStale = false)
+                        it.copy(
+                            quotes = quotes,
+                            isLoading = false,
+                            error = quotes.isEmpty(),
+                            isStale = response.data.any { row -> row.stale },
+                        )
                     }
+                    // Day changes are decoration: computed afterwards and
+                    // merged into the rows already on screen — they never
+                    // hold the prices back.
+                    val changes = deltas(base, quotes.map { it.code })
+                    if (changes.isNotEmpty()) applyDayChanges(generation, changes)
                 }
 
                 // failed or empty: keep showing what the last good load gave us
@@ -171,9 +178,43 @@ class RatesViewModel(private val repository: IRepository) {
         }
     }
 
+    private fun applyDayChanges(generation: Long, changes: Map<String, Double>) {
+        _state.update { state ->
+            // a newer load owns the rows now: these belong to superseded prices
+            if (generation != loadGeneration) {
+                state
+            } else {
+                state.copy(
+                    quotes = state.quotes.map { it.copy(changePercent = changes[it.code] ?: it.changePercent) },
+                )
+            }
+        }
+    }
+
+    private fun quotes(
+        base: String,
+        rows: List<ExchangeRate>,
+        changes: Map<String, Double>,
+    ): List<RatesQuote> {
+        val currentFavourites = favourites
+        val currentNames = names
+        return rows
+            .filter { it.name != base && it.rate > 0.0 }
+            .map { row ->
+                RatesQuote(
+                    code = row.name,
+                    name = currentNames[row.name] ?: row.name,
+                    rate = row.rate,
+                    changePercent = changes[row.name],
+                    isFavourite = "$base/${row.name}" in currentFavourites,
+                )
+            }
+    }
+
     /**
      * Day-over-day % change per symbol: yesterday → the latest point of the
-     * daily series. Decoration only — a missing delta never blocks the list.
+     * daily series. Decoration only — a missing delta never blocks the list,
+     * and it is computed after the prices are already on screen.
      */
     private suspend fun deltas(base: String, symbols: List<String>): Map<String, Double> {
         if (symbols.isEmpty()) return emptyMap()

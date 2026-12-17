@@ -1,7 +1,10 @@
 package dali.hamza.shared.data.repository
 
-import dali.hamza.shared.common.nowMillis
 import dali.hamza.shared.common.DateUtils
+import dali.hamza.shared.data.rates.FetchedRates
+import dali.hamza.shared.data.rates.RatesSnapshotStore
+import dali.hamza.shared.data.rates.ServedRates
+import dali.hamza.shared.data.rates.SqlDelightRatesSnapshotStorage
 import dali.hamza.shared.platform.HttpTelemetryEvent
 import dali.hamza.shared.platform.reportHttpTelemetry
 import dali.hamza.shared.data.CurrenciesCatalog
@@ -31,12 +34,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
-/** Minimum delay between two live-rates API calls (logged-in tier). */
-private const val REFRESH_INTERVAL_MS = 30L * 60L * 1000L
-
-/** Guest tier: rates refresh at most hourly (guest-mode decision, Oct 2026). */
-private const val GUEST_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
-
 private const val TAG = "CurrencyRepository"
 
 class CurrencyRepositoryImpl(
@@ -46,6 +43,19 @@ class CurrencyRepositoryImpl(
     private val alertsApi: RateAlertsApi,
     private val sessionManager: PushSessionManager,
 ) : IRepository {
+
+    /**
+     * The app's one hourly rates cache. It lives here because this
+     * repository is a singleton: Home, Rates, History and the manual refresh
+     * all read the same per-base snapshots and share the same in-flight
+     * fetches. Nothing else may call `/latest` for a full base snapshot.
+     */
+    private val snapshotStore = RatesSnapshotStore(
+        storage = SqlDelightRatesSnapshotStorage(database),
+        fetch = { base -> fetchRates(base) },
+        tier = { sessionStorage.getDataTier() },
+        now = { currentEpochMillis() },
+    )
 
     override suspend fun getListCurrencies(): MyResponse<List<Currency>> =
         withContext(Dispatchers.Default) {
@@ -142,77 +152,16 @@ class CurrencyRepositoryImpl(
         }
 
     override suspend fun saveExchangeRatesOfCurrentCurrency() = withContext(Dispatchers.Default) {
-        val currentCurrency = sessionStorage.getCurrency()
-        val now = nowMillis()
-        val lastUpdate = sessionStorage.getLastUpdate()
-        if (lastUpdate != 0L && now - lastUpdate < refreshIntervalMs(sessionStorage.getDataTier())) {
-            return@withContext
-        }
-        val started = kotlin.time.TimeSource.Monotonic.markNow()
-        currencyApi.getLiveRates(currentCurrency)
-            .fold(
-                onSuccess = { data ->
-                    reportHttpTelemetry(
-                        HttpTelemetryEvent(
-                            operation = "latest",
-                            detail = currentCurrency,
-                            durationMs = started.elapsedNow().inWholeMilliseconds,
-                            ok = true,
-                        ),
-                    )
-                    // exchange-api shape: rates keyed by quote code {"EUR": 0.88}
-                    val rates = data.rates
-                    if (rates != null) {
-                        // server "time" is a display string — store fetch time
-                        database.currenciesQueries.deleteAllRates()
-                        rates.forEach { (target, rate) ->
-                            if (target != currentCurrency) {
-                                database.currenciesQueries.insertRate(
-                                    name = target,
-                                    rate = rate,
-                                    time = now,
-                                    baseCurrency = currentCurrency
-                                )
-                            }
-                        }
-                        sessionStorage.setLastUpdate(now)
-                    }
-                },
-                onFailure = {
-                    reportHttpTelemetry(
-                        HttpTelemetryEvent(
-                            operation = "latest",
-                            detail = currentCurrency,
-                            durationMs = started.elapsedNow().inWholeMilliseconds,
-                            ok = false,
-                        ),
-                    )
-                    /* keep previously stored rates when the API is unreachable */
-                }
-            )
+        snapshotStore.rates(sessionStorage.getCurrency())
         Unit
     }
 
     override suspend fun getListRatesCurrencies(amount: Double): MyResponse<List<ExchangeRate>> =
         withContext(Dispatchers.Default) {
-            saveExchangeRatesOfCurrentCurrency()
             val base = sessionStorage.getCurrency()
-            val stored = database.currenciesQueries
-                .selectRatesByBaseCurrency(base)
-                .executeAsList()
-            if (stored.isEmpty()) {
-                return@withContext MyResponse.Error("Rates unavailable for $base")
-            }
-            MyResponse.Success(
-                stored.map { row ->
-                    ExchangeRate(
-                        name = row.name,
-                        rate = row.rate,
-                        calculatedAmount = amount * row.rate,
-                        time = row.time
-                    )
-                }
-            )
+            snapshotStore.rates(base)
+                ?.let { stored -> MyResponse.Success(toExchangeRates(stored, amount)) }
+                ?: MyResponse.Error("Rates unavailable for $base")
         }
 
     override suspend fun getCurrentCurrency(): String =
@@ -224,43 +173,61 @@ class CurrencyRepositoryImpl(
     override suspend fun setCurrentCurrency(value: String) = withContext(Dispatchers.Default) {
         if (sessionStorage.getCurrency() != value) {
             sessionStorage.setCurrency(value)
-            sessionStorage.setLastUpdate(0L)
         }
+        // no cache reset: every base keeps its own snapshot and expiry, so
+        // switching back to a base seen this hour reuses what it fetched
         Unit
     }
 
-    override suspend fun refreshExchangeRates() = withContext(Dispatchers.Default) {
-        // Guest tier: even manual refreshes respect the hourly window —
-        // guests see hourly data, login unlocks realtime (DataTier.SOVEREIGN).
-        val now = nowMillis()
-        val lastUpdate = sessionStorage.getLastUpdate()
-        if (lastUpdate != 0L && now - lastUpdate < refreshIntervalMs(sessionStorage.getDataTier())) {
-            return@withContext
-        }
-        sessionStorage.setLastUpdate(0L)
-        saveExchangeRatesOfCurrentCurrency()
-    }
+    /** Manual refresh — the same policy as every screen, never a bypass. */
+    override suspend fun refreshExchangeRates() = saveExchangeRatesOfCurrentCurrency()
 
     /**
-     * Live rates for an EXPLICIT base (not the stored session base). Used by
-     * detail screens whose pair may differ from Home's selected base.
+     * Rates for an EXPLICIT base (not the stored session base). Used by
+     * screens whose base may differ from Home's: Rates and History. Served
+     * from the shared hourly cache exactly like Home's own base.
      */
     override suspend fun getRatesForBase(base: String): MyResponse<List<ExchangeRate>> =
         withContext(Dispatchers.Default) {
-            val response = currencyApi.getLiveRates(base)
-            val rates = response.getOrNull()?.rates
-            if (rates != null) {
-                val now = currentEpochMillis()
-                MyResponse.Success(
-                    rates.entries.map { (target, rate) ->
-                        ExchangeRate(name = target, rate = rate, calculatedAmount = rate, time = now)
-                    },
-                )
-            } else {
-                MyResponse.Error(
-                    response.exceptionOrNull()?.message ?: "Rates unavailable for $base",
-                )
-            }
+            snapshotStore.rates(base)
+                ?.let { stored -> MyResponse.Success(toExchangeRates(stored, amount = 1.0)) }
+                ?: MyResponse.Error("Rates unavailable for $base")
+        }
+
+    /**
+     * One `/latest` call for [base] — the only place a full base snapshot is
+     * fetched. A success also advances the "last sync" clock shown on
+     * Account; the backend's remaining source freshness travels with it.
+     */
+    private suspend fun fetchRates(base: String): Result<FetchedRates> {
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        val response = currencyApi.getLiveRatesSnapshot(base)
+        reportHttpTelemetry(
+            HttpTelemetryEvent(
+                operation = "latest",
+                detail = base,
+                durationMs = started.elapsedNow().inWholeMilliseconds,
+                ok = response.isSuccess,
+            ),
+        )
+        return response.mapCatching { live ->
+            // exchange-api shape: rates keyed by quote code {"EUR": 0.88}.
+            // The server "time" is a display string — the fetch time is stored.
+            val rates = live.data.rates.orEmpty()
+            if (rates.isNotEmpty()) sessionStorage.setLastUpdate(currentEpochMillis())
+            FetchedRates(rates = rates, maxAgeMs = live.maxAgeMs)
+        }
+    }
+
+    private fun toExchangeRates(stored: ServedRates, amount: Double): List<ExchangeRate> =
+        stored.rates.map { (target, rate) ->
+            ExchangeRate(
+                name = target,
+                rate = rate,
+                calculatedAmount = amount * rate,
+                time = stored.fetchedAt,
+                stale = stored.stale,
+            )
         }
 
     override suspend fun getLiveRateForPair(base: String, symbol: String): MyResponse<Double> =
@@ -638,12 +605,11 @@ class CurrencyRepositoryImpl(
 
     companion object {
         /**
-         * Live-rates refresh window per data tier — guests hourly, Sovereign
-         * (login, coming soon) every 30 minutes.
+         * Longest time a rates snapshot may be reused per data tier — guests
+         * hourly, Sovereign (login, coming soon) every 30 minutes — before
+         * the backend's own source expiry shortens it. The policy itself
+         * lives in [RatesSnapshotStore].
          */
-        fun refreshIntervalMs(tier: DataTier): Long = when (tier) {
-            DataTier.GUEST -> GUEST_REFRESH_INTERVAL_MS
-            DataTier.SOVEREIGN -> REFRESH_INTERVAL_MS
-        }
+        fun refreshIntervalMs(tier: DataTier): Long = RatesSnapshotStore.intervalMs(tier)
     }
 }

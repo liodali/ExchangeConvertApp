@@ -5,13 +5,16 @@ CREATE TABLE IF NOT EXISTS Currency (
     PRIMARY KEY (name)
 );
 
--- Currency rates table
+-- Currency rates table: one hourly snapshot PER BASE (the shared rates
+-- cache). Every row of a snapshot shares its fetch time and its absolute
+-- expiry — the backend's own source expiry, never renewed on re-read.
 CREATE TABLE IF NOT EXISTS CurrencyRate (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     rate REAL NOT NULL,
     time INTEGER NOT NULL,
-    baseCurrency TEXT NOT NULL
+    baseCurrency TEXT NOT NULL,
+    expiresAt INTEGER NOT NULL DEFAULT 0
 );
 
 -- Historic rates table
@@ -38,12 +41,20 @@ SELECT * FROM CurrencyRate
 WHERE baseCurrency = ?
 ORDER BY time DESC;
 
+-- There is no unique key on (name, baseCurrency), so INSERT OR REPLACE
+-- never replaces: a snapshot is replaced by deleteRatesByBaseCurrency +
+-- insertRate inside ONE transaction.
 insertRate:
-INSERT OR REPLACE INTO CurrencyRate (name, rate, time, baseCurrency)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO CurrencyRate (name, rate, time, baseCurrency, expiresAt)
+VALUES (?, ?, ?, ?, ?);
 
 deleteAllRates:
 DELETE FROM CurrencyRate;
+
+-- Drops one base's snapshot and nothing else: the other bases stay cached.
+deleteRatesByBaseCurrency:
+DELETE FROM CurrencyRate
+WHERE baseCurrency = ?;
 
 -- Queries for HistoricRate table
 selectHistoricRates:

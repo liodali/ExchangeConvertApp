@@ -2,6 +2,7 @@ package dali.hamza.shared.ui.viewmodel
 
 import dali.hamza.shared.data.favourites.FavouritePair
 import dali.hamza.shared.domain.models.ExchangeRate
+import dali.hamza.shared.domain.models.HistoricalRate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +16,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -217,4 +219,86 @@ class RatesViewModelTest {
             "GBP→EUR is a different pair — never favourited by USD→EUR",
         )
     }
+
+    // ---- prices first, day changes after ------------------------------------
+
+    @Test
+    fun pricesLandBeforeTheDayChangesAreKnown() = runTest(dispatcher) {
+        val repository = repository(mapOf("USD" to usdRates())).apply {
+            historicalGate = CompletableDeferred()
+            gridDeltas = mapOf(
+                "EUR" to listOf(HistoricalRate("2026-12-15", 0.90), HistoricalRate("2026-12-16", 0.92)),
+            )
+        }
+        val viewModel = RatesViewModel(repository)
+
+        viewModel.start("USD")
+        advanceUntilIdle() // prices are in; the day changes are still waiting on history
+
+        val state = viewModel.state.value
+        assertEquals(listOf("EUR", "TND", "XAU"), state.quotes.map { it.code })
+        assertFalse(state.isLoading)
+        assertTrue(
+            state.quotes.all { it.changePercent == null },
+            "unknown day changes must not hold the prices back",
+        )
+
+        repository.historicalGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(percentChange(0.90, 0.92), change(viewModel, "EUR")!!, 1e-9)
+        assertNull(change(viewModel, "TND"), "no series for TND: its change stays unknown")
+    }
+
+    @Test
+    fun anExpiredSnapshotIsShownButFlaggedStale() = runTest(dispatcher) {
+        // the backend is unreachable and the stored snapshot has expired
+        val repository = repository(mapOf("USD" to usdRates().map { it.copy(stale = true) }))
+        val viewModel = RatesViewModel(repository)
+
+        viewModel.start("USD")
+        advanceUntilIdle()
+
+        assertEquals(listOf("EUR", "TND", "XAU"), viewModel.codes())
+        assertTrue(viewModel.state.value.isStale)
+    }
+
+    @Test
+    fun dayChangesFromASupersededLoadNeverReachTheNewPrices() = runTest(dispatcher) {
+        val repository = repository(mapOf("USD" to usdRates())).apply { historyIgnoresCancellation = true }
+        val viewModel = RatesViewModel(repository)
+        val supersededHistory = CompletableDeferred<Unit>().also { repository.historicalGate = it }
+        repository.gridDeltas = mapOf(
+            "EUR" to listOf(HistoricalRate("2026-12-15", 0.90), HistoricalRate("2026-12-16", 0.92)),
+        )
+        viewModel.start("USD")
+        advanceUntilIdle() // the first EUR day change is still pending here
+
+        // the price changes upstream and a refresh replaces the rows meanwhile
+        repository.ratesByBase = mapOf("USD" to listOf(ExchangeRate("EUR", 0.95, 0.95, 0L)))
+        repository.gridDeltas = mapOf(
+            "EUR" to listOf(HistoricalRate("2026-12-15", 0.90), HistoricalRate("2026-12-16", 0.95)),
+        )
+        val currentHistory = CompletableDeferred<Unit>().also { repository.historicalGate = it }
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(0.95, viewModel.state.value.quotes.single().rate)
+
+        currentHistory.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(percentChange(0.90, 0.95), change(viewModel, "EUR")!!, 1e-9)
+
+        // the superseded load finishes late: its day change belongs to a
+        // price that is no longer on screen
+        supersededHistory.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(0.95, viewModel.state.value.quotes.single().rate)
+        assertEquals(percentChange(0.90, 0.95), change(viewModel, "EUR")!!, 1e-9)
+    }
+
+    private fun change(viewModel: RatesViewModel, code: String): Double? =
+        viewModel.state.value.quotes.first { it.code == code }.changePercent
+
+    private fun percentChange(first: Double, last: Double): Double = (last - first) / first * 100.0
 }

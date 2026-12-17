@@ -10,6 +10,7 @@ import dali.hamza.shared.domain.repository.IRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -42,6 +44,12 @@ internal class FakeRepository : IRepository {
     /** When set, [getRatesForBase] suspends until the deferred is completed. */
     var ratesGate: CompletableDeferred<Unit>? = null
     var historicalGate: CompletableDeferred<Unit>? = null
+
+    /** When set, the multi-symbol history call waits even if its caller is cancelled. */
+    var historyIgnoresCancellation = false
+
+    /** Series per symbol answered by the multi-symbol history call (day changes). */
+    var gridDeltas: Map<String, List<HistoricalRate>> = emptyMap()
     var series: List<HistoricalRate> = emptyList()
     /** Normal fake behavior: empty series means backend error. Set false to test a 200/empty response. */
     var emptySeriesIsError: Boolean = true
@@ -95,8 +103,11 @@ internal class FakeRepository : IRepository {
         from: String,
         to: String,
     ): MyResponse<Map<String, List<HistoricalRate>>> {
-        historicalGate?.await()
-        return MyResponse.Success(emptyMap())
+        val gate = historicalGate
+        if (gate != null) {
+            if (historyIgnoresCancellation) withContext(NonCancellable) { gate.await() } else gate.await()
+        }
+        return MyResponse.Success(gridDeltas)
     }
 
     override suspend fun getTransactions(): List<Transaction> = transactions

@@ -1,0 +1,6 @@
+-- v3 → v4: rate snapshots are kept per base and carry an absolute expiry
+-- (the shared hourly rates cache). Rows written before this migration get
+-- expiresAt = 0, i.e. "already expired": each stored base is refreshed
+-- exactly once on its next read and then rewritten with a real expiry.
+ALTER TABLE CurrencyRate
+    ADD COLUMN expiresAt INTEGER NOT NULL DEFAULT 0;

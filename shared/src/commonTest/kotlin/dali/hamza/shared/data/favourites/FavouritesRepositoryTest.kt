@@ -16,22 +16,24 @@ class FavouritesRepositoryTest {
 
     /** In-memory [ISessionStorage] — the keys favourites touch, nothing more. */
     private class FakeSessionStorage : ISessionStorage {
-        var currency = "USD"
+        // named differently from their getX()/setX() overrides: on the JVM a
+        // matching property would generate the same signature as the override
+        var storedCurrency = "USD"
         var slots: List<String> = emptyList()
-        var favouriteMarkets: String? = null
-        var onboardingComplete = false
+        var storedFavouriteMarkets: String? = null
+        var storedOnboardingComplete = false
 
-        override fun getCurrency(): String = currency
-        override fun setCurrency(value: String) { currency = value }
+        override fun getCurrency(): String = storedCurrency
+        override fun setCurrency(value: String) { storedCurrency = value }
         override fun getLastUpdate(): Long = 0L
         override fun setLastUpdate(timestamp: Long) = Unit
         override fun setUsername(value: String) = Unit
         override fun getMarketPreferences(): List<String> = slots
         override fun setMarketPreferences(codes: List<String>) { slots = codes }
-        override fun getFavouriteMarkets(): String? = favouriteMarkets
-        override fun setFavouriteMarkets(json: String) { favouriteMarkets = json }
-        override fun getOnboardingComplete(): Boolean = onboardingComplete
-        override fun setOnboardingComplete(value: Boolean) { onboardingComplete = value }
+        override fun getFavouriteMarkets(): String? = storedFavouriteMarkets
+        override fun setFavouriteMarkets(json: String) { storedFavouriteMarkets = json }
+        override fun getOnboardingComplete(): Boolean = storedOnboardingComplete
+        override fun setOnboardingComplete(value: Boolean) { storedOnboardingComplete = value }
     }
 
     private fun pair(key: String): FavouritePair {
@@ -42,7 +44,7 @@ class FavouritesRepositoryTest {
     @Test
     fun migrationSeedsOrderedPairsPreservingDirection() {
         val storage = FakeSessionStorage().apply {
-            currency = "USD"
+            storedCurrency = "USD"
             slots = listOf("EUR", "GBP", "USD", "JPY")
         }
 
@@ -60,7 +62,7 @@ class FavouritesRepositoryTest {
         // legacy key untouched — rollback reads it
         assertEquals(listOf("EUR", "GBP", "USD", "JPY"), storage.slots)
         // upgrade: non-empty slots mark onboarding complete
-        assertTrue(storage.onboardingComplete)
+        assertTrue(storage.storedOnboardingComplete)
     }
 
     @Test
@@ -86,7 +88,7 @@ class FavouritesRepositoryTest {
 
         val repository = FavouritesRepository(storage)
         assertTrue(repository.favourites.value.isEmpty())
-        assertFalse(storage.onboardingComplete)
+        assertFalse(storage.storedOnboardingComplete)
 
         // the user empties the list on purpose, then relaunches: the
         // deliberate emptiness must survive
@@ -100,7 +102,7 @@ class FavouritesRepositoryTest {
 
         FavouritesRepository(storage)
 
-        assertTrue(storage.onboardingComplete)
+        assertTrue(storage.storedOnboardingComplete)
     }
 
     @Test
@@ -160,12 +162,12 @@ class FavouritesRepositoryTest {
 
     @Test
     fun corruptRecordWithNoSlotsYieldsMigratedEmpty() {
-        val storage = FakeSessionStorage().apply { favouriteMarkets = "{not json" }
+        val storage = FakeSessionStorage().apply { storedFavouriteMarkets = "{not json" }
 
         val repository = FavouritesRepository(storage)
 
         assertTrue(repository.favourites.value.isEmpty())
-        assertFalse(storage.onboardingComplete)
+        assertFalse(storage.storedOnboardingComplete)
         // the recovery persisted a migrated record: the corrupt raw never
         // replays the migration on relaunch
         assertTrue(FavouritesRepository(storage).favourites.value.isEmpty())
@@ -175,7 +177,7 @@ class FavouritesRepositoryTest {
     fun corruptRecordIsTreatedAsMissingAndReseedsFromSlots() {
         val storage = FakeSessionStorage().apply {
             slots = listOf("EUR", "GBP")
-            favouriteMarkets = "<<<corrupt"
+            storedFavouriteMarkets = "<<<corrupt"
         }
 
         assertEquals(

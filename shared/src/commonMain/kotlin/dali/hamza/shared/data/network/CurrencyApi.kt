@@ -4,6 +4,7 @@ import dali.hamza.shared.data.network.models.LatestRatesDataAPI
 import dali.hamza.shared.data.network.models.HistoricRatesDataAPI
 import dali.hamza.shared.data.network.models.HistoricSeriesDataAPI
 import dali.hamza.shared.data.network.models.CurrencyNameDataAPI
+import dali.hamza.shared.data.network.models.LiveRates
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -94,11 +95,33 @@ class CurrencyApi(
      * Response: `{base, time, rates: {"EUR": 0.88, ...}}`
      */
     suspend fun getLiveRates(source: String): Result<LatestRatesDataAPI> =
+        getLiveRatesSnapshot(source).mapCatching { it.data }
+
+    /**
+     * [getLiveRates] plus the freshness the backend attached: how much
+     * source freshness the snapshot had LEFT when the server answered
+     * (the `X-Rates-Max-Age` response header, in seconds). A snapshot the
+     * backend fetched 55 minutes ago arrives with five minutes left, so the
+     * client must not start its own full hour from the moment of receipt.
+     *
+     * Null when the backend sent no header (an older backend, or a response
+     * that mixes asset quotes): the caller's own interval applies then.
+     */
+    suspend fun getLiveRatesSnapshot(source: String): Result<LiveRates> =
         callWithSession { bearer ->
-            httpClient.get("latest") {
+            val response = httpClient.get("latest") {
                 attachSession(bearer)
                 parameter("base", source)
-            }.ensureSuccess().body<LatestRatesDataAPI>()
+            }.ensureSuccess()
+            LiveRates(
+                data = response.body(),
+                maxAgeMs = response.headers[RATES_MAX_AGE_HEADER]
+                    ?.trim()
+                    ?.toLongOrNull()
+                    // zero, negative or unparsable values carry no information
+                    ?.takeIf { it > 0L }
+                    ?.times(1_000L),
+            )
         }
 
     /**
@@ -167,4 +190,9 @@ class CurrencyApi(
                 parameter("lang", lang)
             }.ensureSuccess().body<List<CurrencyNameDataAPI>>()
         }
+
+    private companion object {
+        /** Set by exchange-api on pure-fiat `/latest` responses (seconds). */
+        const val RATES_MAX_AGE_HEADER = "X-Rates-Max-Age"
+    }
 }
