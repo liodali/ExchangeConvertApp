@@ -46,6 +46,7 @@ import dali.hamza.shared.ui.components.LedgerTopAppBar
 import dali.hamza.shared.ui.components.SectionHeader
 import dali.hamza.shared.ui.components.ShimmerBox
 import dali.hamza.shared.ui.components.ShimmerHost
+import dali.hamza.shared.ui.components.ledgerNavClearance
 import dali.hamza.shared.ui.icons.Icons
 import dali.hamza.shared.ui.icons.automirrored.outlined.ArrowForward
 import dali.hamza.shared.ui.icons.outlined.WorkspacePremium
@@ -87,8 +88,10 @@ import org.koin.mp.KoinPlatform
  *
  * Design mapping:
  * - header: icon tile + "Metals" + `%d ASSETS` pill (green glow);
- * - 2×2 grid of 120dp cards: code badge (per-metal accent), change chip,
- *   name, big per-troy-ounce price in the display fiat, per-gram secondary;
+ * - ONE full-width detail card per metal, stacked vertically: code badge
+ *   (per-metal accent), name, change chip, its own purity row (gold karats,
+ *   silver fineness, ounce + gram for platinum and palladium) and the
+ *   per-troy-ounce spot line with the LIVE tag; [MetalsSkeleton] mirrors it;
  * - change chips render an em dash: metals follow Gold's comparable-close
  *   delta policy (spot/futures provenance is not establishable yet);
  * - Gold/Silver ratio card: live dimensionless ratio + 30-day min/max of
@@ -132,7 +135,13 @@ fun MetalsScreen(
             title = stringResource(Res.string.metals_section_title),
             onBack = onBack,
         )
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        // Four full-width cards plus the ratio card and the CTA come to
+        // ~700dp — more than a small phone shows. The page scrolls.
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
             Spacer(Modifier.height(8.dp))
             when {
                 state.quotes.isNotEmpty() -> MetalsContent(
@@ -145,6 +154,8 @@ fun MetalsScreen(
                 else -> MetalsUnavailable(onRetry = vm::retry)
             }
             Spacer(Modifier.height(24.dp))
+            // pushed page: keep the last row clear of the home-gesture inset
+            Spacer(Modifier.height(ledgerNavClearance()))
         }
     }
 }
@@ -503,37 +514,125 @@ private fun ConvertMetalsCta(
     }
 }
 
+/**
+ * Skeleton twin of [MetalsContent]: the same four full-width cards stacked
+ * vertically — header row (code badge, name, change chip), that metal's
+ * purity row in the same tinted cells, the spot line — then the ratio card
+ * and the CTA. Same shells, paddings and line boxes, so the swap to prices
+ * is pixel-stable: nothing jumps or reflows.
+ *
+ * Until 2026-12-18 this was a 2×2 grid of 120dp tiles left over from an
+ * earlier design — half the height of the real content and a different
+ * shape entirely — and, lacking a [ShimmerHost], it never animated.
+ */
 @Composable
 private fun MetalsSkeleton() {
     val loadingDescription = stringResource(Res.string.metals_loading)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.semantics { contentDescription = loadingDescription },
+    ShimmerHost {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.semantics { contentDescription = loadingDescription },
+        ) {
+            PreciousMetal.entries.forEach { metal ->
+                MetalCardSkeleton(metal = metal, modifier = Modifier.fillMaxWidth())
+            }
+            RatioCardSkeleton(modifier = Modifier.fillMaxWidth())
+            ConvertCtaSkeleton(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Purity cells [MetalCard] shows for [metal]: 4 for gold and silver, 2 for the rest. */
+private fun purityCellCount(metal: PreciousMetal): Int = when (metal) {
+    PreciousMetal.GOLD -> MetalPricing.GOLD_KARATS.size
+    PreciousMetal.SILVER -> MetalPricing.SILVER_PURITIES.size
+    else -> 2
+}
+
+/** Skeleton twin of [MetalCard] — same shell, header row, purity cells and spot line. */
+@Composable
+private fun MetalCardSkeleton(metal: PreciousMetal, modifier: Modifier = Modifier) {
+    val accent = metalAccent(metal)
+    BentoCard(
+        modifier = modifier,
+        fill = LedgerColors.Card,
+        cornerRadius = 16.dp,
+        padding = PaddingValues(14.dp),
+        stroke = LedgerColors.GridLine,
     ) {
-        repeat(2) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(2) {
-                    ShimmerBox(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(120.dp),
-                        cornerRadius = 16.dp,
-                    )
+        // code badge (labelSmall + 3dp padding = 20dp), name (titleSmall line),
+        // change chip (labelMedium + 4dp padding = 24dp)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            ShimmerBox(modifier = Modifier.size(width = 36.dp, height = 20.dp), cornerRadius = 5.dp)
+            Spacer(Modifier.width(8.dp))
+            ShimmerBox(modifier = Modifier.size(width = 72.dp, height = 20.dp), cornerRadius = 4.dp)
+            Spacer(Modifier.weight(1f))
+            ShimmerBox(modifier = Modifier.size(width = 44.dp, height = 24.dp), cornerRadius = 4.dp)
+        }
+        Spacer(Modifier.height(10.dp))
+        // purity row: the real tinted cells with their text lines hollowed out
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            repeat(purityCellCount(metal)) { index ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (index == 0) accent.copy(alpha = 0.10f) else LedgerColors.CardAlt)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                ) {
+                    // label (labelSmall line), value (titleSmall line)
+                    ShimmerBox(modifier = Modifier.size(width = 24.dp, height = 14.dp), cornerRadius = 3.dp)
+                    ShimmerBox(modifier = Modifier.size(width = 40.dp, height = 20.dp), cornerRadius = 3.dp)
                 }
             }
         }
-        ShimmerBox(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
-            cornerRadius = 12.dp,
-        )
-        ShimmerBox(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp),
-            cornerRadius = 12.dp,
-        )
+        Spacer(Modifier.height(8.dp))
+        // spot line (bodySmall line) + LIVE tag (labelSmall line)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            ShimmerBox(modifier = Modifier.size(width = 150.dp, height = 16.dp), cornerRadius = 4.dp)
+            Spacer(Modifier.weight(1f))
+            ShimmerBox(modifier = Modifier.size(width = 30.dp, height = 14.dp), cornerRadius = 3.dp)
+        }
+    }
+}
+
+/** Skeleton twin of [RatioCard] — title + range lines on the left, the big number on the right. */
+@Composable
+private fun RatioCardSkeleton(modifier: Modifier = Modifier) {
+    BentoCard(
+        modifier = modifier,
+        fill = LedgerColors.CardAlt,
+        cornerRadius = 12.dp,
+        padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        stroke = LedgerColors.GridLine,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
+                ShimmerBox(modifier = Modifier.size(width = 72.dp, height = 14.dp), cornerRadius = 4.dp)
+                ShimmerBox(modifier = Modifier.size(width = 96.dp, height = 14.dp), cornerRadius = 4.dp)
+            }
+            // the ratio itself (titleLarge line box)
+            ShimmerBox(modifier = Modifier.size(width = 64.dp, height = 26.dp), cornerRadius = 6.dp)
+        }
+    }
+}
+
+/** Skeleton twin of [ConvertMetalsCta] — the same outlined 44dp row, label and chevron hollowed out. */
+@Composable
+private fun ConvertCtaSkeleton(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(LedgerColors.CardAlt)
+            .border(1.dp, LedgerColors.Gold.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp),
+    ) {
+        ShimmerBox(modifier = Modifier.size(width = 140.dp, height = 20.dp), cornerRadius = 4.dp)
+        Spacer(Modifier.weight(1f))
+        ShimmerBox(modifier = Modifier.size(14.dp), cornerRadius = 3.dp)
     }
 }
 
