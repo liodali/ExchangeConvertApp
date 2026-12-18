@@ -205,4 +205,15 @@
     <string name="gold_widget_label">Gold Price</string>
     <string name="quick_convert_widget_label">Quick Convert</string>
     <string name="market_widget_config_label">Select market</string>
+    <!-- Configurable market widget (plans/widgets-dynamic.md): the sheet's Elements section -->
+    <string name="widget_cfg_elements">Elements</string>
+    <string name="widget_cfg_element_rate">Rate</string>
+    <string name="widget_cfg_element_day_change">Day change</string>
+    <string name="widget_cfg_element_inverse">Inverse rate</string>
+    <string name="widget_cfg_element_chart">Chart</string>
+    <string name="widget_cfg_element_high_low">High / low</string>
+    <string name="widget_cfg_chart_range">Chart range</string>
+    <string name="widget_cfg_preview_hint">What fits at this widget\'s size. A larger cell shows more.</string>
+    <string name="widget_cfg_not_shown">Not shown at this size: %1$s</string>
+    <string name="widget_cfg_waiting_data">Waiting for its data: %1$s</string>
 </resources>

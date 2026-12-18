@@ -1,6 +1,7 @@
 package dali.hamza.shared.data.widgets
 
 import dali.hamza.shared.domain.models.WidgetConfig
+import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSnapshot
 
 /**
@@ -20,6 +21,11 @@ expect class WidgetSnapshotStore() {
     fun readSnapshots(): List<WidgetSnapshot>
 
     fun saveSnapshots(snapshots: List<WidgetSnapshot>)
+
+    /** The daily series behind the widget charts — one per pair and range. */
+    fun readSeries(): List<WidgetSeries>
+
+    fun saveSeries(series: List<WidgetSeries>)
 
     /**
      * Stash the pair chosen in the Account → Widgets add flow. The config

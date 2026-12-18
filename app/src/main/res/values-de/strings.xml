@@ -7,4 +7,14 @@
     <string name="gold_widget_label">Goldpreis</string>
     <string name="quick_convert_widget_label">Schnellumrechnung</string>
     <string name="market_widget_config_label">Markt wählen</string>
+    <string name="widget_cfg_elements">Elemente</string>
+    <string name="widget_cfg_element_rate">Kurs</string>
+    <string name="widget_cfg_element_day_change">Tagesänderung</string>
+    <string name="widget_cfg_element_inverse">Umgekehrter Kurs</string>
+    <string name="widget_cfg_element_chart">Diagramm</string>
+    <string name="widget_cfg_element_high_low">Hoch / Tief</string>
+    <string name="widget_cfg_chart_range">Diagrammzeitraum</string>
+    <string name="widget_cfg_preview_hint">Was bei dieser Widget-Größe Platz findet. Eine größere Zelle zeigt mehr.</string>
+    <string name="widget_cfg_not_shown">Wird bei dieser Größe nicht angezeigt: %1$s</string>
+    <string name="widget_cfg_waiting_data">Wartet auf Daten: %1$s</string>
 </resources>

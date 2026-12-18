@@ -1,6 +1,7 @@
 package dali.hamza.shared.data.widgets
 
 import dali.hamza.shared.domain.models.WidgetConfig
+import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSnapshot
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -49,6 +50,10 @@ actual class WidgetSnapshotStore actual constructor() {
 
     actual fun saveSnapshots(snapshots: List<WidgetSnapshot>) = write(SNAPSHOTS_KEY, snapshots)
 
+    actual fun readSeries(): List<WidgetSeries> = read(SERIES_KEY)
+
+    actual fun saveSeries(series: List<WidgetSeries>) = write(SERIES_KEY, series)
+
     @kotlinx.serialization.Serializable
     private data class PendingPair(val base: String, val quote: String)
 
@@ -73,6 +78,7 @@ actual class WidgetSnapshotStore actual constructor() {
     private companion object {
         const val CONFIGS_KEY = "widgets.configs.json"
         const val SNAPSHOTS_KEY = "widgets.snapshots.json"
+        const val SERIES_KEY = "widgets.series.json"
         const val PENDING_KEY = "widgets.pending.json"
         const val APP_GROUP = "group.dali.hamza.ExchangeConvertApp"
     }

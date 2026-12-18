@@ -8,4 +8,14 @@
     <string name="gold_widget_label">سعر الذهب</string>
     <string name="quick_convert_widget_label">تحويل سريع</string>
     <string name="market_widget_config_label">اختر السوق</string>
+    <string name="widget_cfg_elements">العناصر</string>
+    <string name="widget_cfg_element_rate">السعر</string>
+    <string name="widget_cfg_element_day_change">التغير اليومي</string>
+    <string name="widget_cfg_element_inverse">السعر المعكوس</string>
+    <string name="widget_cfg_element_chart">الرسم البياني</string>
+    <string name="widget_cfg_element_high_low">الأعلى / الأدنى</string>
+    <string name="widget_cfg_chart_range">فترة الرسم البياني</string>
+    <string name="widget_cfg_preview_hint">ما يظهر في حجم الأداة هذا. الخلايا الأكبر تعرض المزيد.</string>
+    <string name="widget_cfg_not_shown">لا يظهر بهذا الحجم: %1$s</string>
+    <string name="widget_cfg_waiting_data">في انتظار بياناته: %1$s</string>
 </resources>

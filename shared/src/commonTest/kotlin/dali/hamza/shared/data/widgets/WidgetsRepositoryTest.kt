@@ -1,6 +1,9 @@
 package dali.hamza.shared.data.widgets
 
 import dali.hamza.shared.data.network.CurrencyApi
+import dali.hamza.shared.domain.models.WidgetChartRange
+import dali.hamza.shared.domain.models.WidgetSeries
+import dali.hamza.shared.domain.models.WidgetSeriesPoint
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -154,5 +157,110 @@ class WidgetsRepositoryTest {
         // widget renders rate/TROY_OUNCE_GRAMS — 24K per gram, same as Home
         val perGram = snapshots.single().rate / dali.hamza.shared.common.MetalPricing.TROY_OUNCE_GRAMS
         assertEquals(372.918, perGram, 0.01)
+    }
+
+    // ---- chart series (dynamic single-market widget) ----------------------
+    //
+    // A widget that shows a chart (or its period high / low) needs the
+    // pair's daily series over the chosen range — one `historic` call per
+    // pair-and-range, kept for six hours.
+
+    /** 2026-01-01T00:00:00Z — the series window is a whole number of days back from here. */
+    private val seriesNow = 1_767_225_600_000L
+    private val usdEurMonth = SeriesKey("USD", "EUR", WidgetChartRange.ONE_MONTH)
+
+    private fun series(fetchedAt: Long, vararg rates: Double) = WidgetSeries(
+        base = "USD",
+        quote = "EUR",
+        range = WidgetChartRange.ONE_MONTH,
+        points = rates.mapIndexed { index, rate ->
+            WidgetSeriesPoint("2026-12-" + (index + 1).toString().padStart(2, '0'), rate)
+        },
+        fetchedAt = fetchedAt,
+    )
+
+    @Test
+    fun seriesIsOneCallSortedByDayAndFilteredToThePair() = runTest {
+        val recorder = Recorder().apply {
+            respond(
+                "/historic",
+                // out of order, another symbol, a zero that is not a price and a junk day
+                """{"base":"USD","time":"now","rates":{
+                    "2026-12-02":{"EUR":1.05,"GBP":0.80},
+                    "2026-12-01":{"EUR":1.04},
+                    "2026-12-03":{"EUR":0.0},
+                    "2026-12-04":{"EUR":1.06},
+                    "not-a-day":{"EUR":9.9}}}""",
+            )
+        }
+        val out = refreshSeries(api(recorder), stored = emptyList(), wanted = setOf(usdEurMonth), now = seriesNow)
+
+        val stored = out.single()
+        assertEquals(listOf("2026-12-01", "2026-12-02", "2026-12-04"), stored.points.map { it.day })
+        assertEquals(listOf(1.04, 1.05, 1.06), stored.points.map { it.rate })
+        assertEquals(1.06, stored.high)
+        assertEquals(1.04, stored.low)
+        assertEquals(seriesNow, stored.fetchedAt)
+        // the History screen's window: the range back from today, today included
+        assertEquals(
+            listOf("/historic?base=USD&symbol=EUR&from=2025-12-02&to=2026-01-01"),
+            recorder.requests,
+        )
+    }
+
+    @Test
+    fun aFreshSeriesIsNotFetchedAgain() = runTest {
+        val recorder = Recorder()
+        val fresh = series(fetchedAt = seriesNow - 60 * 60 * 1000, 1.0, 1.1)
+
+        val out = refreshSeries(api(recorder), listOf(fresh), setOf(usdEurMonth), seriesNow)
+
+        assertEquals(listOf(fresh), out)
+        assertTrue(recorder.requests.isEmpty(), "a daily series does not change within the hour")
+    }
+
+    @Test
+    fun aStaleSeriesIsReplacedByAFreshOne() = runTest {
+        val recorder = Recorder().apply {
+            respond("/historic", """{"base":"USD","rates":{"2026-01-01":{"EUR":1.09},"2026-01-02":{"EUR":1.10}}}""")
+        }
+        val stale = series(fetchedAt = seriesNow - 7 * 60 * 60 * 1000, 1.0, 1.1)
+
+        val out = refreshSeries(api(recorder), listOf(stale), setOf(usdEurMonth), seriesNow)
+
+        assertEquals(listOf(1.09, 1.10), out.single().points.map { it.rate })
+    }
+
+    @Test
+    fun aFailedFetchKeepsThePreviousSeries() = runTest {
+        val recorder = Recorder() // the historic call answers an empty rate map
+        val stale = series(fetchedAt = seriesNow - 7 * 60 * 60 * 1000, 1.0, 1.1)
+
+        val out = refreshSeries(api(recorder), listOf(stale), setOf(usdEurMonth), seriesNow)
+
+        assertEquals(listOf(stale), out, "the last known line is better than none")
+    }
+
+    @Test
+    fun seriesNobodyShowsAreDropped() = runTest {
+        val shown = series(fetchedAt = seriesNow, 1.0, 1.1)
+        val other = shown.copy(quote = "GBP")
+
+        val kept = refreshSeries(api(Recorder()), listOf(shown, other), setOf(usdEurMonth), seriesNow)
+        val none = refreshSeries(api(Recorder()), listOf(shown, other), wanted = emptySet(), now = seriesNow)
+
+        assertEquals(listOf(shown), kept)
+        assertTrue(none.isEmpty())
+    }
+
+    @Test
+    fun aOnePointAnswerIsNotALine() = runTest {
+        val recorder = Recorder().apply {
+            respond("/historic", """{"base":"USD","rates":{"2026-01-01":{"EUR":1.09}}}""")
+        }
+
+        val out = refreshSeries(api(recorder), stored = emptyList(), wanted = setOf(usdEurMonth), now = seriesNow)
+
+        assertTrue(out.isEmpty())
     }
 }

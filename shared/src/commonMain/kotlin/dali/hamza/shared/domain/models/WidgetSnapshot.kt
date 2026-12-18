@@ -18,6 +18,49 @@ enum class WidgetType {
 }
 
 /**
+ * Predefined building blocks of the single-market widget (MARKET_CARD /
+ * MARKET_WAVE). The user toggles them; the order is fixed — it is the
+ * declaration order, top to bottom — so a widget never has to be laid
+ * out by hand and looks the same on every platform.
+ */
+enum class WidgetElement {
+    /** "EUR/USD" — the widget's identity, always shown. */
+    PAIR,
+    /** The big number: how many [WidgetConfig.quote] one [WidgetConfig.base] buys. */
+    RATE,
+    /** Day-Δ chip against the previous close. */
+    DAY_CHANGE,
+    /** The pair the other way round: "1 USD = 0.92 EUR". */
+    INVERSE_RATE,
+    /** Sparkline of the daily series over [WidgetConfig.chartRange]. */
+    CHART,
+    /** Highest and lowest rate of the chart's range. */
+    PERIOD_HIGH_LOW,
+    ;
+
+    /** Elements after the day-change chip are additions to the original look. */
+    val isAppended: Boolean get() = ordinal > DAY_CHANGE.ordinal
+}
+
+/** What the single-market widget showed before it became configurable. */
+val DEFAULT_WIDGET_ELEMENTS: List<WidgetElement> = listOf(
+    WidgetElement.PAIR,
+    WidgetElement.RATE,
+    WidgetElement.DAY_CHANGE,
+)
+
+/**
+ * Window of the daily series behind [WidgetElement.CHART] and
+ * [WidgetElement.PERIOD_HIGH_LOW] — the History screen's four ranges.
+ */
+enum class WidgetChartRange(val label: String, val days: Long) {
+    ONE_WEEK("1W", 7),
+    ONE_MONTH("1M", 30),
+    THREE_MONTHS("3M", 90),
+    ONE_YEAR("1Y", 365),
+}
+
+/**
  * User configuration for one widget instance.
  *
  * [id] is the host's instance id — Android `appWidgetId` (as string);
@@ -29,6 +72,14 @@ data class WidgetConfig(
     val type: WidgetType = WidgetType.MARKET_CARD,
     val base: String,
     val quote: String,
+    /**
+     * Which predefined elements the single-market widget shows. Configs
+     * stored before the widget became configurable carry no such field and
+     * decode to [DEFAULT_WIDGET_ELEMENTS] — the look they always had.
+     */
+    val elements: List<WidgetElement> = DEFAULT_WIDGET_ELEMENTS,
+    /** Range of the [WidgetElement.CHART] / [WidgetElement.PERIOD_HIGH_LOW] series. */
+    val chartRange: WidgetChartRange = WidgetChartRange.ONE_MONTH,
     /**
      * Forgotten from the app: the placed instance renders a dead "Removed"
      * state (providers cannot unplace widgets — the launcher must remove
@@ -54,6 +105,43 @@ data class WidgetConfig(
         get() = pairs.mapNotNull { raw ->
             raw.split("/").takeIf { it.size == 2 }?.let { it[0] to it[1] }
         }
+
+    /**
+     * The selection in visual order — the pair label kept (a widget must
+     * say what it is showing), duplicates and unknown order removed.
+     */
+    val effectiveElements: List<WidgetElement>
+        get() = WidgetElement.entries.filter { it == WidgetElement.PAIR || it in elements }
+
+    /** The widget shows something that needs the daily series. */
+    val wantsSeries: Boolean
+        get() = WidgetElement.CHART in elements || WidgetElement.PERIOD_HIGH_LOW in elements
+}
+
+/** One daily rate of a [WidgetSeries]. [day] is an ISO `yyyy-MM-dd`. */
+@Serializable
+data class WidgetSeriesPoint(val day: String, val rate: Double)
+
+/**
+ * The daily series a widget's chart is drawn from — one per pair and
+ * range. Kept beside the snapshots (not in SQLDelight) so a widget
+ * process never has to open the app database.
+ */
+@Serializable
+data class WidgetSeries(
+    val base: String,
+    val quote: String,
+    val range: WidgetChartRange,
+    /** Ascending by day; every rate is finite and > 0. */
+    val points: List<WidgetSeriesPoint>,
+    val fetchedAt: Long,
+) {
+    val high: Double? get() = points.maxOfOrNull { it.rate }
+    val low: Double? get() = points.minOfOrNull { it.rate }
+
+    /** The line rises over the range (last point not below the first). */
+    val isRising: Boolean
+        get() = points.size < 2 || points.last().rate >= points.first().rate
 }
 
 /**

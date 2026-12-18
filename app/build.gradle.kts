@@ -356,6 +356,9 @@ dependencies {
     androidTestImplementation(libs.gson)
     // Optional -- UI testing with Compose
     androidTestImplementation(libs.androidx.ui.test.junit4.android)
+    // The Compose test rule idles through Espresso, which needs org.hamcrest.Matchers;
+    // without it every Compose instrumented test dies before it starts
+    androidTestImplementation(libs.hamcrest)
     debugImplementation(libs.androidx.ui.test.manifest)
 
     androidTestImplementation(composeBom)

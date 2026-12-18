@@ -40,6 +40,29 @@ object WaveBlobRenderer {
     /** 20% alpha halo, matching the palette `accentSoft` (0x33) tokens. */
     private const val HALO_ALPHA = 0x33
 
+    /** Air kept between the content and the troughs of the wave. */
+    private const val CONTENT_AIR_DP = 4f
+
+    /**
+     * A chart's width as a share of the blob's side: at the depth a chart
+     * sits its bottom corners still land inside the body's crests.
+     */
+    private const val CHART_WIDTH_RATIO = 0.40f
+
+    /**
+     * Height the content may use inside the circular body of a widget
+     * whose shortest side is [sideDp] (the blob is drawn square and
+     * fitted to the shorter side). The column is centred, so the content
+     * reaches the trough radius — the wave's innermost edge — on both
+     * sides, less a little air. A widget can be taller than that without
+     * its content getting any taller.
+     */
+    fun contentHeightDp(sideDp: Int): Int =
+        (2 * ((BODY_RADIUS - AMPLITUDE) / SKETCH_SIZE * sideDp - CONTENT_AIR_DP)).toInt().coerceAtLeast(0)
+
+    /** Width of a chart inside the body at that size. */
+    fun chartWidthDp(sideDp: Int): Int = (CHART_WIDTH_RATIO * sideDp).toInt().coerceAtLeast(1)
+
     fun render(sizePx: Int = 256, accentArgb: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

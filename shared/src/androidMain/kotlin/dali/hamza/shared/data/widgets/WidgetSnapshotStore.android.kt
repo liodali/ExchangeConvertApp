@@ -3,6 +3,7 @@ package dali.hamza.shared.data.widgets
 import android.content.Context
 import dali.hamza.shared.AndroidAppContext
 import dali.hamza.shared.domain.models.WidgetConfig
+import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSnapshot
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -63,6 +64,16 @@ actual class WidgetSnapshotStore actual constructor() {
         write(context, SNAPSHOTS_FILE, snapshots)
     }
 
+    actual fun readSeries(): List<WidgetSeries> {
+        val context = AndroidAppContext.appContext ?: return emptyList()
+        return read(context, SERIES_FILE)
+    }
+
+    actual fun saveSeries(series: List<WidgetSeries>) {
+        val context = AndroidAppContext.appContext ?: return
+        write(context, SERIES_FILE, series)
+    }
+
     @kotlinx.serialization.Serializable
     private data class PendingPair(val base: String, val quote: String)
 
@@ -94,6 +105,7 @@ actual class WidgetSnapshotStore actual constructor() {
     private companion object {
         const val CONFIGS_FILE = "configs.json"
         const val SNAPSHOTS_FILE = "snapshots.json"
+        const val SERIES_FILE = "series.json"
         const val PENDING_FILE = "pending.json"
     }
 }

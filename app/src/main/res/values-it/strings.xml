@@ -7,4 +7,14 @@
     <string name="gold_widget_label">Prezzo dell\'oro</string>
     <string name="quick_convert_widget_label">Conversione rapida</string>
     <string name="market_widget_config_label">Scegli mercato</string>
+    <string name="widget_cfg_elements">Elementi</string>
+    <string name="widget_cfg_element_rate">Tasso</string>
+    <string name="widget_cfg_element_day_change">Variazione giornaliera</string>
+    <string name="widget_cfg_element_inverse">Tasso inverso</string>
+    <string name="widget_cfg_element_chart">Grafico</string>
+    <string name="widget_cfg_element_high_low">Massimo / minimo</string>
+    <string name="widget_cfg_chart_range">Intervallo del grafico</string>
+    <string name="widget_cfg_preview_hint">Ciò che entra nelle dimensioni di questo widget. Una cella più grande mostra di più.</string>
+    <string name="widget_cfg_not_shown">Non mostrato a questa dimensione: %1$s</string>
+    <string name="widget_cfg_waiting_data">In attesa dei suoi dati: %1$s</string>
 </resources>

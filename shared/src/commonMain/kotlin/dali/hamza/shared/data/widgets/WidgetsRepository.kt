@@ -1,10 +1,15 @@
 package dali.hamza.shared.data.widgets
 
+import dali.hamza.shared.common.DateUtils
 import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.data.favourites.readFavouritePairs
 import dali.hamza.shared.data.network.CurrencyApi
+import dali.hamza.shared.data.network.models.HistoricSeriesDataAPI
 import dali.hamza.shared.data.storage.ISessionStorage
+import dali.hamza.shared.domain.models.WidgetChartRange
 import dali.hamza.shared.domain.models.WidgetConfig
+import dali.hamza.shared.domain.models.WidgetSeries
+import dali.hamza.shared.domain.models.WidgetSeriesPoint
 import dali.hamza.shared.domain.models.WidgetSnapshot
 import dali.hamza.shared.domain.models.WidgetType
 import dali.hamza.shared.platform.currentEpochMillis
@@ -29,8 +34,11 @@ fun resolveGoldQuote(config: WidgetConfig, sessionBase: String?): String =
  *
  * Fetch strategy (mirrors the rate-alerts engine): ONE live-rates call per
  * DISTINCT base currency across all configured widgets, plus one historic
- * call per base for the previous close (day Δ). Failures degrade — a pair
- * without a live rate is skipped, without a close just hides its Δ chip.
+ * call per base for the previous close (day Δ). The chart lines add one
+ * `historic` call per pair-and-range, at most every six hours — a daily
+ * series does not change faster. Failures degrade — a pair without a live
+ * rate is skipped, without a close just hides its Δ chip, without a series
+ * hides its chart.
  */
 class WidgetsRepository(
     private val currencyApi: CurrencyApi,
@@ -82,6 +90,31 @@ class WidgetsRepository(
     fun readSnapshotsForPairs(): Map<String, WidgetSnapshot> =
         store.readSnapshots().associateBy { "${it.base}/${it.quote}" }
 
+    /** Latest stored series for the widget's pair and chart range; `null` before the first fetch. */
+    fun seriesFor(config: WidgetConfig): WidgetSeries? {
+        if (!config.wantsSeries) return null
+        val key = SeriesKey(config.base, config.quote, config.chartRange)
+        return store.readSeries().firstOrNull { key.isSeriesOf(it) }
+    }
+
+    /**
+     * Make sure a fresh series exists for [config]. Called right after the
+     * config sheet saves, so the widget's very first render already has
+     * its line instead of gaining it a few seconds later. Never throws;
+     * `null` when the widget shows no chart or the series cannot be fetched.
+     */
+    suspend fun ensureSeries(config: WidgetConfig): WidgetSeries? {
+        if (!config.wantsSeries) return null
+        val key = SeriesKey(config.base, config.quote, config.chartRange)
+        return runCatching {
+            val stored = store.readSeries()
+            val wanted = stored.map { SeriesKey(it.base, it.quote, it.range) }.toSet() + key
+            val next = refreshSeries(currencyApi, stored, wanted, currentEpochMillis())
+            if (next != stored) store.saveSeries(next)
+            next.firstOrNull { key.isSeriesOf(it) }
+        }.getOrNull()
+    }
+
     /**
      * Fetch fresh snapshots for every configured pair and persist them.
      * Returns the new snapshot list (empty when no widgets are configured
@@ -102,7 +135,11 @@ class WidgetsRepository(
                 ?: s.getMarketPreferences().filter { it != base }
             quotes.map { base to it }
         }.orEmpty()
-        if (configs.isEmpty() && defaultGridPairs.isEmpty()) return emptyList()
+        if (configs.isEmpty() && defaultGridPairs.isEmpty()) {
+            // nothing left to draw a chart for — do not keep stale lines around
+            if (store.readSeries().isNotEmpty()) store.saveSeries(emptyList())
+            return emptyList()
+        }
 
         val now = currentEpochMillis()
         val yesterday = isoDateOf(now - DAY_MS)
@@ -122,8 +159,21 @@ class WidgetsRepository(
         if (out.isNotEmpty()) {
             store.saveSnapshots(out)
         }
+        // the chart lines ride the same pass — before the widgets re-render
+        runCatching { refreshSeriesFor(configs.filterNot { it.removed }, now) }
         Napier.i(tag = TAG) { "refreshed ${out.size}/${wanted.size} widget snapshot(s)" }
         return out
+    }
+
+    /** Refresh the chart series of every widget that shows one. */
+    private suspend fun refreshSeriesFor(active: List<WidgetConfig>, now: Long) {
+        val stored = store.readSeries()
+        val wanted = active.filter { it.wantsSeries }
+            .map { SeriesKey(it.base, it.quote, it.chartRange) }
+            .toSet()
+        if (wanted.isEmpty() && stored.isEmpty()) return
+        val next = refreshSeries(currencyApi, stored, wanted, now)
+        if (next != stored) store.saveSeries(next)
     }
 
     private companion object {
@@ -183,6 +233,88 @@ internal suspend fun fetchSnapshots(
         )
     }
     return out
+}
+
+/** Which series a widget chart needs: one pair over one range. */
+internal data class SeriesKey(val base: String, val quote: String, val range: WidgetChartRange)
+
+private fun SeriesKey.isSeriesOf(series: WidgetSeries): Boolean =
+    series.base == base && series.quote == quote && series.range == range
+
+/** A daily series changes once a day; polling it more often only spends the `/historic` allowance. */
+internal const val SERIES_TTL_MS: Long = 6L * 60 * 60 * 1000
+
+/** One point is not a line — a shorter answer counts as "no series". */
+internal const val MIN_SERIES_POINTS = 2
+
+/**
+ * The series list to store for [wanted] (internal for tests — no store).
+ * A stored series that is still fresh is kept as it is, a stale or missing
+ * one is fetched, a failed fetch leaves the previous series in place, and
+ * series nobody shows any more are dropped.
+ */
+internal suspend fun refreshSeries(
+    api: CurrencyApi,
+    stored: List<WidgetSeries>,
+    wanted: Set<SeriesKey>,
+    now: Long,
+): List<WidgetSeries> {
+    if (wanted.isEmpty()) return emptyList()
+    val today = DateUtils.epochDayOf(now)
+    val out = stored.filter { series -> wanted.any { it.isSeriesOf(series) } }.toMutableList()
+    for (key in wanted) {
+        val current = out.firstOrNull { key.isSeriesOf(it) }
+        if (current != null && now - current.fetchedAt < SERIES_TTL_MS) continue
+        val fresh = fetchSeries(api, key, today, now) ?: continue
+        current?.let { out -= it }
+        out += fresh
+    }
+    return out
+}
+
+/** One `GET /historic` for the range ending today, the History screen's window. Never throws. */
+internal suspend fun fetchSeries(
+    api: CurrencyApi,
+    key: SeriesKey,
+    today: Long,
+    now: Long,
+): WidgetSeries? {
+    val response = runCatching {
+        api.getHistoricalSeries(
+            base = key.base,
+            symbol = key.quote,
+            from = DateUtils.toIsoDate(today - key.range.days),
+            to = DateUtils.toIsoDate(today),
+        )
+    }.getOrNull()?.getOrNull() ?: return null
+    return parseSeries(response, key, now)
+}
+
+/**
+ * `{"2026-12-10": {"USD": 1.0842}, ...}` → ascending points. Days without
+ * a usable quote for this pair are left out rather than filled in.
+ */
+internal fun parseSeries(
+    response: HistoricSeriesDataAPI,
+    key: SeriesKey,
+    now: Long,
+): WidgetSeries? {
+    val points = response.rates.orEmpty()
+        .mapNotNull { (day, quotes) ->
+            val rate = quotes[key.quote]?.takeIf { it > 0.0 && it.isFinite() }
+                ?: return@mapNotNull null
+            val epochDay = DateUtils.epochDayOf(day) ?: return@mapNotNull null
+            epochDay to rate
+        }
+        .sortedBy { it.first }
+    if (points.size < MIN_SERIES_POINTS) return null
+    return WidgetSeries(
+        base = key.base,
+        quote = key.quote,
+        range = key.range,
+        points = points.map { (epochDay, rate) -> WidgetSeriesPoint(DateUtils.toIsoDate(epochDay), rate) },
+        fetchedAt = now,
+    )
 }
 
 /**
