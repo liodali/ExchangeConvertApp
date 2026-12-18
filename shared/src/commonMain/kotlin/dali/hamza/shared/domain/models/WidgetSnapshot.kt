@@ -36,6 +36,11 @@ enum class WidgetElement {
     CHART,
     /** Highest and lowest rate of the chart's range. */
     PERIOD_HIGH_LOW,
+    /**
+     * Quick amounts panel: four presets (1 / 10 / 100 / 1K) with each
+     * converted at the current rate — needs a wide cell.
+     */
+    QUICK_AMOUNTS,
     ;
 
     /** Elements after the day-change chip are additions to the original look. */
@@ -81,6 +86,11 @@ data class WidgetConfig(
     /** Range of the [WidgetElement.CHART] / [WidgetElement.PERIOD_HIGH_LOW] series. */
     val chartRange: WidgetChartRange = WidgetChartRange.ONE_MONTH,
     /**
+     * Widget color theme — a [dali.hamza.shared.ui.theme.WidgetTheme]
+     * `stored` name; unknown names fall back to the default (graphite).
+     */
+    val theme: String = DEFAULT_WIDGET_THEME,
+    /**
      * Forgotten from the app: the placed instance renders a dead "Removed"
      * state (providers cannot unplace widgets — the launcher must remove
      * them) and the management list hides it.
@@ -117,6 +127,9 @@ data class WidgetConfig(
     val wantsSeries: Boolean
         get() = WidgetElement.CHART in elements || WidgetElement.PERIOD_HIGH_LOW in elements
 }
+
+/** The widget color theme new widgets start from; unknown names fall back to it. */
+const val DEFAULT_WIDGET_THEME = "graphite"
 
 /** One daily rate of a [WidgetSeries]. [day] is an ISO `yyyy-MM-dd`. */
 @Serializable

@@ -4,5 +4,7 @@
     <string name="market_grid_widget_label">Mercados · Grelha</string>
     <string name="widget_cfg_element_high_low">Máximo / mínimo</string>
     <string name="widget_cfg_not_shown">Não apresentado neste tamanho: %1$s</string>
+    <string name="widget_cfg_element_quick_amounts">Valores rápidos</string>
+    <string name="widget_cfg_theme">Tema</string>
     <string name="widget_cfg_waiting_data">A aguardar os seus dados: %1$s</string>
 </resources>

@@ -143,7 +143,8 @@ fun AddWidgetPairDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WidgetKind.entries.forEach { option ->
+                    // the wave widget was retired — it no longer joins the picker
+                    WidgetKind.entries.filter { it != WidgetKind.MARKET_WAVE }.forEach { option ->
                         KindCard(
                             title = kindTitle(option),
                             description = kindDescription(option),

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="market_widget_label">Marktkurs</string>
-    <string name="market_widget_wave_label">Marktkurs · Welle</string>
     <string name="market_widget_card_label">Marktkurs · Karte</string>
     <string name="market_grid_widget_label">Märkte · Raster</string>
     <string name="gold_widget_label">Goldpreis</string>
@@ -16,5 +15,7 @@
     <string name="widget_cfg_chart_range">Diagrammzeitraum</string>
     <string name="widget_cfg_preview_hint">Was bei dieser Widget-Größe Platz findet. Eine größere Zelle zeigt mehr.</string>
     <string name="widget_cfg_not_shown">Wird bei dieser Größe nicht angezeigt: %1$s</string>
+    <string name="widget_cfg_element_quick_amounts">Schnellbeträge</string>
+    <string name="widget_cfg_theme">Farbschema</string>
     <string name="widget_cfg_waiting_data">Wartet auf Daten: %1$s</string>
 </resources>

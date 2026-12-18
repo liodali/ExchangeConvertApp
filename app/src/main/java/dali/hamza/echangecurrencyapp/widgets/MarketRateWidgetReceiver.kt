@@ -40,7 +40,6 @@ abstract class BaseMarketRateReceiver(
 }
 
 /** Wave-blob look (`RxvJn` sketch) — the widget shape is a circular wave. */
-class MarketRateWidgetReceiver : BaseMarketRateReceiver(MarketRateWidget())
 
 /** Rounded-card look (`prEnT` sketch). */
 class MarketRateCardWidgetReceiver : BaseMarketRateReceiver(MarketRateCardWidget())

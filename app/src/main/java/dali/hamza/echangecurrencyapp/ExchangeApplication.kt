@@ -96,7 +96,6 @@ class ExchangeApplication : Application() {
             runCatching {
                 val manager = androidx.glance.appwidget.GlanceAppWidgetManager(this@ExchangeApplication)
                 val hasInstances = listOf(
-                    dali.hamza.echangecurrencyapp.widgets.MarketRateWidget(),
                     dali.hamza.echangecurrencyapp.widgets.MarketRateCardWidget(),
                     dali.hamza.echangecurrencyapp.widgets.MarketGridWidget(),
                     dali.hamza.echangecurrencyapp.widgets.QuickConvertWidget(),

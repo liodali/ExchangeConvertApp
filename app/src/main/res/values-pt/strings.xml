@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="market_widget_label">Cotação de mercado</string>
-    <string name="market_widget_wave_label">Cotação de mercado · Onda</string>
     <string name="market_widget_card_label">Cotação de mercado · Card</string>
     <string name="market_grid_widget_label">Mercados · Grade</string>
     <string name="gold_widget_label">Preço do ouro</string>
@@ -16,5 +15,7 @@
     <string name="widget_cfg_chart_range">Período do gráfico</string>
     <string name="widget_cfg_preview_hint">O que cabe no tamanho deste widget. Uma célula maior mostra mais.</string>
     <string name="widget_cfg_not_shown">Não exibido neste tamanho: %1$s</string>
+    <string name="widget_cfg_element_quick_amounts">Valores rápidos</string>
+    <string name="widget_cfg_theme">Tema</string>
     <string name="widget_cfg_waiting_data">Aguardando seus dados: %1$s</string>
 </resources>

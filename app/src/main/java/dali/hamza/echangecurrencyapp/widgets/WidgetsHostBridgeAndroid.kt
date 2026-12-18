@@ -34,7 +34,8 @@ class WidgetsHostBridgeAndroid(
             context,
             when (kind) {
                 WidgetKind.MARKET_CARD -> MarketRateCardWidgetReceiver::class.java
-                WidgetKind.MARKET_WAVE -> MarketRateWidgetReceiver::class.java
+                // wave widgets were retired — re-pinning falls back to the card
+                WidgetKind.MARKET_WAVE -> MarketRateCardWidgetReceiver::class.java
                 WidgetKind.MARKET_GRID -> MarketGridWidgetReceiver::class.java
                 WidgetKind.QUICK_CONVERT -> QuickConvertWidgetReceiver::class.java
                 WidgetKind.GOLD -> GoldWidgetReceiver::class.java

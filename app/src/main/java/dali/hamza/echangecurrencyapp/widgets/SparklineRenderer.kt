@@ -20,7 +20,6 @@ import android.graphics.Shader
 object SparklineRenderer {
 
     private const val STROKE_DP = 1.75f
-    private const val FILL_ALPHA = 0x3D
 
     /**
      * @param values the rates in day order; fewer than two draws an empty bitmap.
@@ -33,6 +32,7 @@ object SparklineRenderer {
         widthPx: Int,
         heightPx: Int,
         lineArgb: Int,
+        fillArgb: Int,
         density: Float,
     ): Bitmap {
         val width = widthPx.coerceAtLeast(2)
@@ -76,8 +76,8 @@ object SparklineRenderer {
                     0f,
                     0f,
                     height.toFloat(),
-                    (lineArgb and 0x00FFFFFF) or (FILL_ALPHA shl 24),
-                    lineArgb and 0x00FFFFFF,
+                    fillArgb,
+                    fillArgb and 0x00FFFFFF,
                     Shader.TileMode.CLAMP,
                 )
             },

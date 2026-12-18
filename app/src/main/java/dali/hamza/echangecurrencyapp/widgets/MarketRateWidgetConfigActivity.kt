@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -84,6 +85,7 @@ import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSeriesPoint
 import dali.hamza.shared.domain.models.WidgetSnapshot
 import dali.hamza.shared.domain.models.WidgetType
+import dali.hamza.shared.ui.theme.WidgetTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
@@ -211,7 +213,7 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                     suggested = suggestions,
                     elements = if (isSingleMarket) {
                         ElementsSetup(
-                            wave = existingType == WidgetType.MARKET_WAVE,
+                            initialTheme = existing?.theme ?: WidgetTheme.GRAPHITE.stored,
                             cell = cell,
                             initialElements = existing?.elements ?: DEFAULT_WIDGET_ELEMENTS,
                             initialRange = existing?.chartRange ?: WidgetChartRange.ONE_MONTH,
@@ -227,7 +229,7 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                             repository.seriesFor(WidgetConfig(id = "", base = b, quote = q, chartRange = range))
                         }.getOrNull()
                     },
-                    onConfirm = { base, quote, elements, chartRange ->
+                    onConfirm = { base, quote, elements, chartRange, theme ->
                         lifecycleScope.launch {
                             // an existing instance keeps what else it stores
                             val config = (existing ?: WidgetConfig(
@@ -242,6 +244,7 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                                 removed = false,
                                 elements = elements,
                                 chartRange = chartRange,
+                                theme = theme.stored,
                             )
                             repository.saveConfig(config)
                             // fetch the chart's series first, so the widget's
@@ -276,11 +279,11 @@ private fun ConfigScreen(
     initialBase: String,
     initialQuote: String,
     suggested: List<Pair<String, String>>,
-    /** Non-null for the configurable market widgets (card and wave). */
+    /** Non-null for the configurable market widget. */
     elements: ElementsSetup?,
     storedSnapshot: (base: String, quote: String) -> WidgetSnapshot?,
     storedSeries: (base: String, quote: String, range: WidgetChartRange) -> WidgetSeries?,
-    onConfirm: (base: String, quote: String, elements: List<WidgetElement>, chartRange: WidgetChartRange) -> Unit,
+    onConfirm: (base: String, quote: String, elements: List<WidgetElement>, chartRange: WidgetChartRange, theme: WidgetTheme) -> Unit,
     onCancel: () -> Unit,
 ) {
     var base by remember { mutableStateOf(initialBase) }
@@ -288,6 +291,7 @@ private fun ConfigScreen(
     // which elements the widget shows — the configurable widget's whole point
     var selected by remember { mutableStateOf(elements?.initialElements ?: DEFAULT_WIDGET_ELEMENTS) }
     var chartRange by remember { mutableStateOf(elements?.initialRange ?: WidgetChartRange.ONE_MONTH) }
+    var theme by remember { mutableStateOf(WidgetTheme.fromStored(elements?.initialTheme)) }
     // null = pair fields, 0 = picking base, 1 = picking quote
     var pickerOpen by remember { mutableStateOf<Int?>(null) }
     var query by remember { mutableStateOf("") }
@@ -431,7 +435,8 @@ private fun ConfigScreen(
                             onToggle = { element -> selected = toggleElement(selected, element) },
                             chartRange = chartRange,
                             onRange = { chartRange = it },
-                            wave = elements.wave,
+                            selectedTheme = theme,
+                            onTheme = { theme = it },
                             base = base,
                             quote = quote,
                             storedSnapshot = storedSnapshot,
@@ -446,7 +451,7 @@ private fun ConfigScreen(
                     Spacer(Modifier.width(12.dp))
                     // a widget of nothing but its pair label is no widget
                     OutlinedButton(
-                        onClick = { onConfirm(base, quote, selected, chartRange) },
+                        onClick = { onConfirm(base, quote, selected, chartRange, theme) },
                         enabled = base != quote && selected.any { it != WidgetElement.PAIR },
                     ) {
                         Text("Add widget", color = Color(0xFF4EDEA3))
@@ -458,11 +463,12 @@ private fun ConfigScreen(
     }
 }
 
-/** What the Elements section needs for one card / wave instance. */
+/** What the Elements section needs for one market widget instance. */
 private class ElementsSetup(
-    val wave: Boolean,
     /** The cell the launcher reports for the instance; a 2×2 one when it reports none. */
     val cell: DpSize,
+    /** The stored theme name; null keeps the default. */
+    val initialTheme: String,
     val initialElements: List<WidgetElement>,
     val initialRange: WidgetChartRange,
 )
@@ -476,6 +482,7 @@ private val TOGGLEABLE_ELEMENTS = listOf(
     WidgetElement.DAY_CHANGE,
     WidgetElement.INVERSE_RATE,
     WidgetElement.CHART,
+    WidgetElement.QUICK_AMOUNTS,
     WidgetElement.PERIOD_HIGH_LOW,
 )
 
@@ -488,7 +495,8 @@ private fun toggleElement(selected: List<WidgetElement>, element: WidgetElement)
 /** The kind a not-yet-configured instance has, read from the picker entry it was dropped from. */
 internal fun providerWidgetType(providerClass: String): WidgetType? = when {
     providerClass.endsWith("GoldWidgetReceiver") -> WidgetType.GOLD
-    providerClass.endsWith("MarketRateWidgetReceiver") -> WidgetType.MARKET_WAVE
+    // the wave widget was retired: its old instances render the card look
+    providerClass.endsWith("MarketRateWidgetReceiver") -> WidgetType.MARKET_CARD
     providerClass.endsWith("MarketRateCardWidgetReceiver") -> WidgetType.MARKET_CARD
     providerClass.endsWith("QuickConvertWidgetReceiver") -> WidgetType.QUICK_CONVERT
     providerClass.endsWith("MarketGridWidgetReceiver") -> WidgetType.MARKET_GRID
@@ -497,7 +505,6 @@ internal fun providerWidgetType(providerClass: String): WidgetType? = when {
 
 /** The widget that renders this kind — updating another paints its look on the instance. */
 private fun widgetOf(type: WidgetType): GlanceAppWidget = when (type) {
-    WidgetType.MARKET_WAVE -> MarketRateWidget()
     WidgetType.QUICK_CONVERT -> QuickConvertWidget()
     WidgetType.MARKET_GRID -> MarketGridWidget()
     else -> MarketRateCardWidget()
@@ -511,6 +518,7 @@ private fun elementLabel(element: WidgetElement): String = when (element) {
     WidgetElement.INVERSE_RATE -> stringResource(R.string.widget_cfg_element_inverse)
     WidgetElement.CHART -> stringResource(R.string.widget_cfg_element_chart)
     WidgetElement.PERIOD_HIGH_LOW -> stringResource(R.string.widget_cfg_element_high_low)
+    WidgetElement.QUICK_AMOUNTS -> stringResource(R.string.widget_cfg_element_quick_amounts)
 }
 
 /** The numbers the preview draws for a pair: its real ones when it has some, a neutral sample otherwise. */
@@ -562,7 +570,8 @@ private fun ElementsSection(
     onToggle: (WidgetElement) -> Unit,
     chartRange: WidgetChartRange,
     onRange: (WidgetChartRange) -> Unit,
-    wave: Boolean,
+    selectedTheme: WidgetTheme,
+    onTheme: (WidgetTheme) -> Unit,
     base: String,
     quote: String,
     storedSnapshot: (String, String) -> WidgetSnapshot?,
@@ -571,14 +580,13 @@ private fun ElementsSection(
 ) {
     val fontScale = LocalDensity.current.fontScale
     val data = remember(base, quote, chartRange) { previewData(base, quote, chartRange, storedSnapshot, storedSeries) }
-    val plan = remember(selected, data, cell, fontScale, wave, base, quote) {
+    val plan = remember(selected, data, cell, fontScale, base, quote) {
         marketWidgetPlan(
             config = WidgetConfig(id = "", base = base, quote = quote, elements = selected, chartRange = chartRange),
             snapshot = data.snapshot,
             series = data.series,
             size = cell,
             fontScale = fontScale,
-            visual = if (wave) MarketRateVisual.WAVE else MarketRateVisual.CARD,
         )
     }
     val showsChart = WidgetElement.CHART in selected || WidgetElement.PERIOD_HIGH_LOW in selected
@@ -610,7 +618,7 @@ private fun ElementsSection(
                 }
             }
         }
-        WidgetPreview(plan = plan, base = base, quote = quote, data = data, cell = cell, wave = wave)
+        WidgetPreview(plan = plan, base = base, quote = quote, data = data, theme = selectedTheme, cell = cell)
         Text(
             stringResource(R.string.widget_cfg_preview_hint),
             fontSize = 11.sp,
@@ -632,6 +640,37 @@ private fun ElementsSection(
                 fontSize = 11.sp,
                 color = Color(0xFF8F9097),
             )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel(stringResource(R.string.widget_cfg_theme))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetTheme.entries.forEach { candidate ->
+                    val chosen = candidate.stored == selectedTheme.stored
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (chosen) Color(0x294EDEA3) else Color(0xFF2A2A2A),
+                        contentColor = if (chosen) Color(0xFF4EDEA3) else Color(0xFFE5E2E1),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onTheme(candidate) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(candidate.surface)
+                                    .border(1.dp, candidate.textPrimary.copy(alpha = 0.5f), RoundedCornerShape(7.dp)),
+                            )
+                            Text(candidate.label, fontSize = 12.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -667,8 +706,7 @@ private const val PREVIEW_SCALE = 1.3f
 
 /**
  * The widget as its launcher will draw it, at the cell's real size — the
- * same plan the widget composes from. Card and wave differ in silhouette
- * only, as on the home screen.
+ * same plan the widget composes from, in the chosen theme.
  */
 @Composable
 private fun WidgetPreview(
@@ -676,33 +714,23 @@ private fun WidgetPreview(
     base: String,
     quote: String,
     data: PreviewData,
+    theme: WidgetTheme,
     cell: DpSize,
-    wave: Boolean,
 ) {
     val width = cell.width.value
     val height = cell.height.value
     val scale = min(PREVIEW_MAX_SIDE_DP / max(width, height), PREVIEW_SCALE).coerceAtLeast(0.35f)
-    val accent = Color(0xFF4EDEA3)
+    val accent = theme.accent
     val compact = width < WidgetLayout.COMPACT_BELOW_WIDTH_DP
-    val visual = if (wave) MarketRateVisual.WAVE else MarketRateVisual.CARD
-    val side = min(width, height)
     val gap = (WidgetLayout.GAP_DP * scale).dp
     val smallText = (9 * scale).sp
 
     Box(
         modifier = Modifier
             .size((width * scale).dp, (height * scale).dp)
-            .clip(if (wave) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp * scale))
-            .background(if (wave) Color.Transparent else Color(0xFF2A2A2A)),
+            .clip(RoundedCornerShape(24.dp * scale))
+            .background(theme.surface),
     ) {
-        if (wave) {
-            // the blob: a palette-tinted halo around a dark circular body
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                drawCircle(accent.copy(alpha = 0.2f), radius = side * scale * (68f / 158f), center = center)
-                drawCircle(Color(0xFF2A2A2A), radius = side * scale * (64f / 158f), center = center)
-            }
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -717,14 +745,14 @@ private fun WidgetPreview(
                 "$base/$quote",
                 fontSize = ((if (compact) 9 else 11) * scale).sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFC5C6CD),
+                color = theme.textSecondary,
                 maxLines = 1,
             )
             Text(
                 formatRate(data.snapshot.rate),
                 fontSize = ((if (compact || plan.compactRate) 17 else 24) * scale).sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFE5E2E1),
+                color = theme.textPrimary,
                 maxLines = 1,
             )
             val visible = plan.visible
@@ -737,7 +765,7 @@ private fun WidgetPreview(
                     inverseRateLabel(base, quote, rate),
                     fontSize = smallText,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFC5C6CD),
+                    color = theme.textSecondary,
                     maxLines = plan.inverseRateLines,
                     modifier = Modifier.padding(top = gap),
                 )
@@ -745,10 +773,10 @@ private fun WidgetPreview(
             if (plan.hasChart) {
                 SparklinePreview(
                     values = data.series.points.map { it.rate },
-                    color = if (data.series.isRising) accent else Color(0xFFFFB4AB),
+                    color = if (data.series.isRising) theme.accent else theme.negative,
                     modifier = Modifier
                         .padding(top = gap)
-                        .width((chartWidthDp(width.roundToInt(), side.roundToInt(), visual) * scale).dp)
+                        .width((chartWidthDp(width.roundToInt()) * scale).dp)
                         .height((plan.chartHeightDp * scale).dp),
                 )
             }
@@ -757,14 +785,14 @@ private fun WidgetPreview(
                     val annotated = Modifier.padding(top = gap)
                     if (plan.highLowStacked) {
                         Column(modifier = annotated, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(high, fontSize = smallText, fontWeight = FontWeight.Bold, color = Color(0xFFC5C6CD), maxLines = 1)
-                            Text(low, fontSize = smallText, fontWeight = FontWeight.Bold, color = Color(0xFFC5C6CD), maxLines = 1)
+                            Text(high, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
+                            Text(low, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
                         }
                     } else {
                         Row(modifier = annotated, verticalAlignment = Alignment.CenterVertically) {
-                            Text(high, fontSize = smallText, fontWeight = FontWeight.Bold, color = Color(0xFFC5C6CD), maxLines = 1)
+                            Text(high, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
                             Spacer(Modifier.width((WidgetLayout.HIGH_LOW_GAP_DP * scale).dp))
-                            Text(low, fontSize = smallText, fontWeight = FontWeight.Bold, color = Color(0xFFC5C6CD), maxLines = 1)
+                            Text(low, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
                         }
                     }
                 }

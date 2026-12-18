@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="market_widget_label">Tasso di mercato</string>
-    <string name="market_widget_wave_label">Tasso di mercato · Onda</string>
     <string name="market_widget_card_label">Tasso di mercato · Card</string>
     <string name="market_grid_widget_label">Mercati · Griglia</string>
     <string name="gold_widget_label">Prezzo dell\'oro</string>
@@ -16,5 +15,7 @@
     <string name="widget_cfg_chart_range">Intervallo del grafico</string>
     <string name="widget_cfg_preview_hint">Ciò che entra nelle dimensioni di questo widget. Una cella più grande mostra di più.</string>
     <string name="widget_cfg_not_shown">Non mostrato a questa dimensione: %1$s</string>
+    <string name="widget_cfg_element_quick_amounts">Importi rapidi</string>
+    <string name="widget_cfg_theme">Tema</string>
     <string name="widget_cfg_waiting_data">In attesa dei suoi dati: %1$s</string>
 </resources>

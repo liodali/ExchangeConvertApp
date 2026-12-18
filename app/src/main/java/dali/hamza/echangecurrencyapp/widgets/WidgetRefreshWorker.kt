@@ -71,7 +71,6 @@ class MarketRateWidgetUpdateWorker(
             val manager = GlanceAppWidgetManager(applicationContext)
             // every widget look shares the refresh pass
             for (widget in listOf(
-                MarketRateWidget(),
                 MarketRateCardWidget(),
                 MarketGridWidget(),
                 QuickConvertWidget(),

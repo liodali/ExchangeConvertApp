@@ -33,6 +33,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import dali.hamza.shared.data.widgets.WidgetSnapshotStore
 import dali.hamza.shared.data.widgets.WidgetsRepository
 import dali.hamza.shared.domain.models.DEFAULT_WIDGET_ELEMENTS
@@ -43,7 +45,6 @@ import dali.hamza.shared.domain.models.WidgetLayoutPlan
 import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSeriesPoint
 import dali.hamza.shared.domain.models.WidgetSnapshot
-import dali.hamza.shared.domain.models.WidgetType
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,12 +60,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Draws the real single-market widget — RemoteViews and all — through an
- * AppWidgetHostView at launcher cell sizes, for both looks and for the
- * element combinations the config sheet can produce, and checks three
- * things about every one: what was drawn is what the plan said, nothing
- * sticks out of the widget, and Glance could compose it at all. This is
- * where Glance composition errors surface; no JVM test can see them.
+ * Draws the real configurable market widget — RemoteViews and all —
+ * through an AppWidgetHostView at launcher cell sizes, for the element
+ * combinations the config sheet can produce, and checks three things
+ * about every one: what was drawn is what the plan said, nothing sticks
+ * out of the widget, and Glance could compose it at all. This is where
+ * Glance composition errors surface; no JVM test can see them.
  *
  * Binding a widget is a launcher's privilege (`BIND_APPWIDGET`), which the
  * shell holds: the test adopts the shell's permission for the one call.
@@ -89,11 +90,11 @@ class MarketWidgetRenderTest {
     private val allocated = mutableListOf<Int>()
 
     /**
-     * One instance per look stays bound for the whole run. Placing the first
-     * instance of a look enables its provider, which starts the app's
-     * refresh worker; every later instance then enables and starts nothing.
+     * One instance stays bound for the whole run. Placing the first
+     * instance enables the provider, which starts the app's refresh
+     * worker; every later instance then enables and starts nothing.
      */
-    private val keptAlive = mutableSetOf<Boolean>()
+    private var keptAlive = false
 
     private val everything = WidgetElement.entries
 
@@ -140,46 +141,37 @@ class MarketWidgetRenderTest {
     }
 
     @Test
-    fun aCardKeepsItsOriginalLook() = render("card-original", wave = false, DEFAULT_WIDGET_ELEMENTS, 110, 110)
+    fun aCardKeepsItsOriginalLook() = render("card-original", DEFAULT_WIDGET_ELEMENTS, 110, 110)
 
     @Test
-    fun aRoomyCardShowsEverything() = render("card-all-150", wave = false, everything, 150, 150)
+    fun aRoomyCardShowsEverything() = render("card-all-150", everything, 150, 150)
 
     @Test
-    fun aSmallCardDropsTheLeastUsefulAdditions() = render("card-all-110", wave = false, everything, 110, 110)
+    fun aSmallCardDropsTheLeastUsefulAdditions() = render("card-all-110", everything, 110, 110)
 
     @Test
-    fun aWideCardLaysItsChartOut() =
-        render("card-chart-wide", wave = false, listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.CHART, WidgetElement.PERIOD_HIGH_LOW), 250, 110)
+    fun aWideCellLaysOutTextsPanelAndChart() =
+        render("wide-all", everything + WidgetElement.QUICK_AMOUNTS, 260, 110)
 
     @Test
-    fun theCompactTypeOnlyAddsTheChart() = render("card-all-compact", wave = false, everything, 80, 110)
+    fun aWideCellThatIsShortDropsByPriority() =
+        render("wide-short", everything + WidgetElement.QUICK_AMOUNTS, 260, 94 + 16)
+
+    @Test
+    fun aLargeCellShowsEverythingWithATallChart() =
+        render("large-all", everything + WidgetElement.QUICK_AMOUNTS, 260, 306)
+
+    @Test
+    fun theCompactTypeOnlyAddsTheChart() = render("card-all-compact", everything, 80, 110)
 
     @Test
     fun aChartWithoutASeriesIsLeftOut() =
-        render("card-chart-no-series", wave = false, listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.CHART), 150, 150, series = null)
-
-    @Test
-    fun aWaveKeepsItsOriginalLook() = render("wave-original", wave = true, DEFAULT_WIDGET_ELEMENTS, 110, 110)
-
-    @Test
-    fun aSmallWaveOnlyHasItsCircle() = render("wave-all-110", wave = true, everything, 110, 110)
-
-    @Test
-    fun aRoomyWaveShowsMore() = render("wave-all-150", wave = true, everything, 150, 150)
-
-    // A Pixel launcher's 2×2 is two cells wide and two rows tall — about
-    // 130 × 220 dp, the shape most 2×2 widgets really get.
-    @Test
-    fun aPixelSizedCellShowsEverythingOnTheCard() = render("card-all-pixel", wave = false, everything, 130, 220)
-
-    @Test
-    fun aPixelSizedCellShowsEverythingInTheWave() = render("wave-all-pixel", wave = true, everything, 130, 220)
+        render("card-chart-no-series", listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.CHART), 150, 150, series = null)
 
     @Test
     fun aRunningWidgetFollowsTheStoreWithoutBeingAskedToRender() {
-        val id = bind(wave = false, DEFAULT_WIDGET_ELEMENTS)
-        val hostView = show(wave = false, id, 150, 150, "follows-store")
+        val id = bind(DEFAULT_WIDGET_ELEMENTS)
+        val hostView = show(id, 150, 150, "follows-store")
         val koin = KoinPlatform.getKoin()
         val repository = koin.get<WidgetsRepository>()
         val store = koin.get<WidgetSnapshotStore>()
@@ -190,7 +182,7 @@ class MarketWidgetRenderTest {
         store.saveSnapshots(listOf(snapshot.copy(quote = "GBP", rate = 0.8123, prevClose = 0.8100)))
         repository.saveConfig(config.copy(quote = "GBP"))
 
-        val followed = awaitTexts(hostView) { it.take(2) == listOf("USD/GBP", "0.81230") }
+        val followed = awaitTexts(hostView) { texts -> texts.containsAll(listOf("USD/GBP", "0.81230")) }
         assertTrue(
             "a running composition must re-read the store when it is written — last it drew ${describe(hostView)}",
             followed,
@@ -199,7 +191,7 @@ class MarketWidgetRenderTest {
 
     @Test
     fun theConfigSheetShowsTheElementsAndItsPreview() {
-        val id = bind(wave = false, everything)
+        val id = bind(everything)
         val intent = Intent(context, MarketRateWidgetConfigActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         ActivityScenario.launch<MarketRateWidgetConfigActivity>(intent).use { scenario ->
@@ -221,53 +213,51 @@ class MarketWidgetRenderTest {
 
     private fun render(
         name: String,
-        wave: Boolean,
         elements: List<WidgetElement>,
         widthDp: Int,
         heightDp: Int,
         series: WidgetSeries? = this.series,
     ) {
-        val id = bind(wave, elements, series)
+        val id = bind(elements, series)
         val config = KoinPlatform.getKoin().get<WidgetsRepository>().configs().single { it.id == id.toString() }
-        val visual = if (wave) MarketRateVisual.WAVE else MarketRateVisual.CARD
         val plan = marketWidgetPlan(
             config = config,
             snapshot = snapshot,
             series = series,
             size = DpSize(widthDp.dp, heightDp.dp),
             fontScale = context.resources.configuration.fontScale,
-            visual = visual,
         )
 
-        val hostView = show(wave, id, widthDp, heightDp, name)
+        val hostView = show(id, widthDp, heightDp, name)
 
         val drawn = Drawn(hostView, plan)
         val texts = drawn.texts()
         val seen = "$name ${sizesOf(id)}"
         shot(name, hostView)
 
-        assertEquals("$seen: the pair and the rate come first", listOf("USD/EUR", "1.0834"), texts.take(2))
+        assertTrue("$seen: the pair and the rate are drawn (got $texts)", texts.containsAll(listOf("USD/EUR", "1.0834")))
         assertEquals("$seen: nothing may stick out of the widget\n${describe(hostView)}", "", overflow(hostView))
-        // every render carries one full-size image for its background layer;
-        // the wave's blob and the chart are one image each
+        // every render carries one full-size image for its background layer,
+        // the refresh button's rounded background is an image too, and the
+        // chart is one more
         assertEquals(
-            "$seen: images are the background layer, the wave's blob and the chart",
-            1 + (if (wave) 1 else 0) + (if (plan.hasChart) 1 else 0),
+            "$seen: images are the background layer, the refresh button and the chart",
+            2 + (if (plan.hasChart) 1 else 0),
             drawn.views().count { it is ImageView },
         )
         assertEquals("$seen: the chip follows the plan", WidgetElement.DAY_CHANGE in plan.visible, texts.any { it.endsWith("%") })
         assertEquals("$seen: the inverse rate follows the plan", WidgetElement.INVERSE_RATE in plan.visible, "1 EUR = 0.92302 USD" in texts)
         assertEquals("$seen: the high and low follow the plan", WidgetElement.PERIOD_HIGH_LOW in plan.visible, texts.any { it.startsWith("H ") })
+        assertEquals("$seen: the quick amounts follow the plan", WidgetElement.QUICK_AMOUNTS in plan.visible, "1K" in texts)
     }
 
     /**
-     * Put an already bound widget on screen in a cell of this size, ask for a
-     * render, and wait until it drew its pair. The first render puts the
-     * configured content up; the second makes sure a render that was still
-     * in flight from before the fixtures went in has not replaced it.
+     * Put an already bound widget on screen in a cell of this size, ask for
+     * a render twice (the first puts the configured content up, the second
+     * makes sure a render that was still in flight has not replaced it),
+     * and wait until it drew its pair.
      */
-    private fun show(wave: Boolean, id: Int, widthDp: Int, heightDp: Int, name: String): AppWidgetHostView {
-        val visual = if (wave) MarketRateVisual.WAVE else MarketRateVisual.CARD
+    private fun show(id: Int, widthDp: Int, heightDp: Int, name: String): AppWidgetHostView {
         val manager = AppWidgetManager.getInstance(context)
         val info = manager.getAppWidgetInfo(id)
         lateinit var hostView: AppWidgetHostView
@@ -298,7 +288,7 @@ class MarketWidgetRenderTest {
 
         var configured = false
         repeat(RENDERS) {
-            push(visual, id)
+            push(id)
             configured = configured || awaitConfigured(hostView)
             SystemClock.sleep(800)
         }
@@ -306,25 +296,24 @@ class MarketWidgetRenderTest {
         return hostView
     }
 
-    /** Bind one widget of the look and give it everything it needs. Skips where the host may not bind. */
-    private fun bind(wave: Boolean, elements: List<WidgetElement>, series: WidgetSeries? = this.series): Int {
+    /** Bind one widget and give it everything it needs. Skips where the host may not bind. */
+    private fun bind(elements: List<WidgetElement>, series: WidgetSeries? = this.series): Int {
         val koin = KoinPlatform.getKoin()
         val repository = koin.get<WidgetsRepository>()
         val store = koin.get<WidgetSnapshotStore>()
 
-        if (wave !in keptAlive) {
-            allocateAndBind(wave)
-            keptAlive += wave
+        if (!keptAlive) {
+            allocateAndBind()
+            keptAlive = true
             // placing the first instance started the app's refresh worker; let
             // its run land before the fixtures go in
             awaitQuiet(repository, store)
         }
 
-        val id = allocateAndBind(wave)
+        val id = allocateAndBind()
         repository.saveConfig(
             WidgetConfig(
                 id = id.toString(),
-                type = if (wave) WidgetType.MARKET_WAVE else WidgetType.MARKET_CARD,
                 base = "USD",
                 quote = "EUR",
                 elements = elements,
@@ -336,12 +325,11 @@ class MarketWidgetRenderTest {
         return id
     }
 
-    private fun allocateAndBind(wave: Boolean): Int {
+    private fun allocateAndBind(): Int {
         val outcome = IntArray(2)
         compose.runOnUiThread {
             val id = host.allocateAppWidgetId()
-            val receiver = if (wave) MarketRateWidgetReceiver::class.java else MarketRateCardWidgetReceiver::class.java
-            val bound = bindIfEnabled(id, ComponentName(context, receiver))
+            val bound = bindIfEnabled(id, ComponentName(context, MarketRateCardWidgetReceiver::class.java))
             outcome[0] = id
             outcome[1] = if (bound) 1 else 0
         }
@@ -382,10 +370,14 @@ class MarketWidgetRenderTest {
     }
 
     /** Ask the widget for a fresh render with what the store holds now. */
-    private fun push(visual: MarketRateVisual, id: Int) {
+    private fun push(id: Int) {
         val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(id)
-        runBlocking { widgetOf(visual).update(context, glanceId) }
+        runBlocking { MarketRateCardWidget().update(context, glanceId) }
     }
+
+    /** Wait until the configured content is up; `false` if it never is. */
+    private fun awaitConfigured(hostView: AppWidgetHostView): Boolean =
+        awaitTexts(hostView) { it.contains("USD/EUR") }
 
     /** Wait until the widget's texts satisfy [test]; `false` if they never do. */
     private fun awaitTexts(hostView: AppWidgetHostView, test: (List<String>) -> Boolean): Boolean {
@@ -393,20 +385,6 @@ class MarketWidgetRenderTest {
         while (SystemClock.uptimeMillis() < deadline) {
             val texts = runCatching { flatten(hostView).filterIsInstance<TextView>().map { it.text.toString() } }
             if (texts.getOrDefault(emptyList()).let(test)) return true
-            SystemClock.sleep(200)
-        }
-        return false
-    }
-
-    /** Wait until the configured content is up; `false` if it never is. */
-    private fun awaitConfigured(hostView: AppWidgetHostView): Boolean {
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (SystemClock.uptimeMillis() < deadline) {
-            val up = runCatching {
-                // a TextView's text is a SpannableString — never equal to a String
-                flatten(hostView).filterIsInstance<TextView>().any { it.text.toString() == "USD/EUR" }
-            }
-            if (up.getOrDefault(false)) return true
             SystemClock.sleep(200)
         }
         return false
@@ -431,8 +409,6 @@ class MarketWidgetRenderTest {
             arrayListOf(android.util.SizeF(widthDp.toFloat(), heightDp.toFloat())),
         )
     }
-
-    private fun widgetOf(visual: MarketRateVisual) = if (visual == MarketRateVisual.WAVE) MarketRateWidget() else MarketRateCardWidget()
 
     private fun flatten(view: View): List<View> {
         val out = mutableListOf<View>()
