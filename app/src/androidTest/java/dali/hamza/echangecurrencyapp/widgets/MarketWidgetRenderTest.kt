@@ -177,6 +177,27 @@ class MarketWidgetRenderTest {
     fun aPixelSizedCellShowsEverythingInTheWave() = render("wave-all-pixel", wave = true, everything, 130, 220)
 
     @Test
+    fun aRunningWidgetFollowsTheStoreWithoutBeingAskedToRender() {
+        val id = bind(wave = false, DEFAULT_WIDGET_ELEMENTS)
+        val hostView = show(wave = false, id, 150, 150, "follows-store")
+        val koin = KoinPlatform.getKoin()
+        val repository = koin.get<WidgetsRepository>()
+        val store = koin.get<WidgetSnapshotStore>()
+        val config = repository.configs().single { it.id == id.toString() }
+
+        // the user picks another pair in the sheet: the store changes, and no
+        // one asks this running widget for a render
+        store.saveSnapshots(listOf(snapshot.copy(quote = "GBP", rate = 0.8123, prevClose = 0.8100)))
+        repository.saveConfig(config.copy(quote = "GBP"))
+
+        val followed = awaitTexts(hostView) { it.take(2) == listOf("USD/GBP", "0.81230") }
+        assertTrue(
+            "a running composition must re-read the store when it is written — last it drew ${describe(hostView)}",
+            followed,
+        )
+    }
+
+    @Test
     fun theConfigSheetShowsTheElementsAndItsPreview() {
         val id = bind(wave = false, everything)
         val intent = Intent(context, MarketRateWidgetConfigActivity::class.java)
@@ -218,6 +239,35 @@ class MarketWidgetRenderTest {
             visual = visual,
         )
 
+        val hostView = show(wave, id, widthDp, heightDp, name)
+
+        val drawn = Drawn(hostView, plan)
+        val texts = drawn.texts()
+        val seen = "$name ${sizesOf(id)}"
+        shot(name, hostView)
+
+        assertEquals("$seen: the pair and the rate come first", listOf("USD/EUR", "1.0834"), texts.take(2))
+        assertEquals("$seen: nothing may stick out of the widget\n${describe(hostView)}", "", overflow(hostView))
+        // every render carries one full-size image for its background layer;
+        // the wave's blob and the chart are one image each
+        assertEquals(
+            "$seen: images are the background layer, the wave's blob and the chart",
+            1 + (if (wave) 1 else 0) + (if (plan.hasChart) 1 else 0),
+            drawn.views().count { it is ImageView },
+        )
+        assertEquals("$seen: the chip follows the plan", WidgetElement.DAY_CHANGE in plan.visible, texts.any { it.endsWith("%") })
+        assertEquals("$seen: the inverse rate follows the plan", WidgetElement.INVERSE_RATE in plan.visible, "1 EUR = 0.92302 USD" in texts)
+        assertEquals("$seen: the high and low follow the plan", WidgetElement.PERIOD_HIGH_LOW in plan.visible, texts.any { it.startsWith("H ") })
+    }
+
+    /**
+     * Put an already bound widget on screen in a cell of this size, ask for a
+     * render, and wait until it drew its pair. The first render puts the
+     * configured content up; the second makes sure a render that was still
+     * in flight from before the fixtures went in has not replaced it.
+     */
+    private fun show(wave: Boolean, id: Int, widthDp: Int, heightDp: Int, name: String): AppWidgetHostView {
+        val visual = if (wave) MarketRateVisual.WAVE else MarketRateVisual.CARD
         val manager = AppWidgetManager.getInstance(context)
         val info = manager.getAppWidgetInfo(id)
         lateinit var hostView: AppWidgetHostView
@@ -246,9 +296,6 @@ class MarketWidgetRenderTest {
         // say exactly what cell this is; the widget composes for it
         manager.updateAppWidgetOptions(id, cell(widthDp, heightDp))
 
-        // Two explicit renders. The first puts the configured content up; the
-        // second makes sure a render that was still in flight from before
-        // the fixtures went in has not replaced it.
         var configured = false
         repeat(RENDERS) {
             push(visual, id)
@@ -256,24 +303,7 @@ class MarketWidgetRenderTest {
             SystemClock.sleep(800)
         }
         assertTrue("$name: the widget never showed its pair — last it drew ${describe(hostView)}", configured)
-
-        val drawn = Drawn(hostView, plan)
-        val texts = drawn.texts()
-        val seen = "$name ${sizesOf(id)}"
-        shot(name, hostView)
-
-        assertEquals("$seen: the pair and the rate come first", listOf("USD/EUR", "1.0834"), texts.take(2))
-        assertEquals("$seen: nothing may stick out of the widget\n${describe(hostView)}", "", overflow(hostView))
-        // every render carries one full-size image for its background layer;
-        // the wave's blob and the chart are one image each
-        assertEquals(
-            "$seen: images are the background layer, the wave's blob and the chart",
-            1 + (if (wave) 1 else 0) + (if (plan.hasChart) 1 else 0),
-            drawn.views().count { it is ImageView },
-        )
-        assertEquals("$seen: the chip follows the plan", WidgetElement.DAY_CHANGE in plan.visible, texts.any { it.endsWith("%") })
-        assertEquals("$seen: the inverse rate follows the plan", WidgetElement.INVERSE_RATE in plan.visible, "1 EUR = 0.92302 USD" in texts)
-        assertEquals("$seen: the high and low follow the plan", WidgetElement.PERIOD_HIGH_LOW in plan.visible, texts.any { it.startsWith("H ") })
+        return hostView
     }
 
     /** Bind one widget of the look and give it everything it needs. Skips where the host may not bind. */
@@ -355,6 +385,17 @@ class MarketWidgetRenderTest {
     private fun push(visual: MarketRateVisual, id: Int) {
         val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(id)
         runBlocking { widgetOf(visual).update(context, glanceId) }
+    }
+
+    /** Wait until the widget's texts satisfy [test]; `false` if they never do. */
+    private fun awaitTexts(hostView: AppWidgetHostView, test: (List<String>) -> Boolean): Boolean {
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val texts = runCatching { flatten(hostView).filterIsInstance<TextView>().map { it.text.toString() } }
+            if (texts.getOrDefault(emptyList()).let(test)) return true
+            SystemClock.sleep(200)
+        }
+        return false
     }
 
     /** Wait until the configured content is up; `false` if it never is. */

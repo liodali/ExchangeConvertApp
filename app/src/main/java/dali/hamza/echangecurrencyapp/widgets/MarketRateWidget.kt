@@ -1,10 +1,13 @@
 package dali.hamza.echangecurrencyapp.widgets
 
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.SizeF
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -50,6 +53,7 @@ import dali.hamza.shared.ui.theme.LedgerColorPalette
 import dali.hamza.shared.ui.theme.LedgerThemeMode
 import dali.hamza.shared.ui.theme.resolvePalette
 import org.koin.mp.KoinPlatform
+import java.util.concurrent.atomic.AtomicLong
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -67,8 +71,33 @@ private fun MarketRateVisual.widgetType(): dali.hamza.shared.domain.models.Widge
 /** A chart's bitmap and the box it is drawn in. */
 private data class ChartArt(val bitmap: Bitmap, val widthDp: Int, val heightDp: Int)
 
-/** What the widget shows, resolved once before its composition. */
-private class MarketRender(val plan: WidgetLayoutPlan, val chart: ChartArt?)
+/** What one render read from the store: the config, its data, and what fits. */
+private class MarketRender(
+    val config: WidgetConfig?,
+    val snapshot: WidgetSnapshot?,
+    val series: WidgetSeries?,
+    val plan: WidgetLayoutPlan?,
+    val chart: ChartArt?,
+)
+
+/**
+ * Bumped on every write to the widget store.
+ *
+ * A widget's composition lives as long as Glance keeps its session open,
+ * and `GlanceAppWidget.update()` does not run `provideGlance` again on a
+ * running session. So the composition reads the store itself, and reads
+ * it again whenever this changes.
+ */
+private object WidgetStore {
+    private val writes = AtomicLong(0L)
+    val revision = mutableStateOf(0L)
+
+    /** The revision to read the store with; hooks the repository up on first use. */
+    fun revisionOf(repository: WidgetsRepository): Long {
+        repository.onStoreChanged = { revision.value = writes.incrementAndGet() }
+        return revision.value
+    }
+}
 
 /**
  * Shared engine for the single-market widget; [MarketRateWidget] (wave) and
@@ -94,22 +123,19 @@ abstract class BaseMarketRateGlanceWidget(
         // Self-configuration: launchers like Funtouch place the widget
         // WITHOUT running the config activity — adopt the pair stashed by
         // the Account add flow (or a pin extra handoff) and fetch its rate.
-        val config = repository?.let { repo ->
-            repo.configs().firstOrNull { it.id == appWidgetId.toString() }
-                ?: repo.takePendingPair()?.let { pending ->
+        if (repository?.configs()?.none { it.id == appWidgetId.toString() } == true) {
+            repository.takePendingPair()?.let { pending ->
+                repository.saveConfig(
                     WidgetConfig(
                         id = appWidgetId.toString(),
                         type = visual.widgetType(),
                         base = pending.first,
                         quote = pending.second,
-                    ).also {
-                        repo.saveConfig(it)
-                        WidgetRefreshScheduler.refreshNow(context)
-                    }
-                }
+                    ),
+                )
+                WidgetRefreshScheduler.refreshNow(context)
+            }
         }
-        val snapshot = config?.let { c -> repository.snapshotFor(c) }
-        val series = config?.let { c -> repository.seriesFor(c) }
 
         // accents follow the Account palette (dark surface keeps contrast on
         // any wallpaper)
@@ -119,60 +145,13 @@ abstract class BaseMarketRateGlanceWidget(
 
         val blob = if (visual == MarketRateVisual.WAVE) WaveBlobRenderer.render(accentArgb = accent) else null
 
-        // unconfigured instances deep-link straight into the picker
-        val pickIntent = android.content.Intent(
-            context,
-            MarketRateWidgetConfigActivity::class.java,
-        )
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        // configured instances open the HISTORY page for their pair
-        val historyIntent = config?.let { pairHistoryIntent(context, it.base, it.quote) }
-
-        // One plan and one chart per render, resolved before the composition
-        // so every size bucket shares the same bitmap. The plan fits the
-        // smallest size the launcher reports.
-        val render = if (config != null && !config.removed && snapshot != null) {
-            val size = smallestWidgetSize(AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId))
-            val width = size.width.value.roundToInt().coerceAtLeast(1)
-            val height = size.height.value.roundToInt().coerceAtLeast(1)
-            val plan = marketWidgetPlan(
-                config = config,
-                snapshot = snapshot,
-                series = series,
-                size = size,
-                fontScale = context.resources.configuration.fontScale,
-                visual = visual,
-            )
-            val chart = if (plan.hasChart && series != null && series.points.size >= 2) {
-                val chartWidth = chartWidthDp(width, minOf(width, height), visual)
-                val density = context.resources.displayMetrics.density
-                ChartArt(
-                    bitmap = SparklineRenderer.render(
-                        values = series.points.map { it.rate },
-                        widthPx = (chartWidth * density).roundToInt().coerceAtLeast(2),
-                        heightPx = (plan.chartHeightDp * density).roundToInt().coerceAtLeast(2),
-                        // the line wears the palette accent when it rises over
-                        // the range, the negative tint when it falls
-                        lineArgb = (if (series.isRising) accent else NEGATIVE.toArgb()),
-                        density = density,
-                    ),
-                    widthDp = chartWidth,
-                    heightDp = plan.chartHeightDp,
-                )
-            } else {
-                null
-            }
-            MarketRender(plan, chart)
-        } else {
-            null
-        }
-
+        // The store is not read here on purpose — see MarketRateContent.
         provideContent {
-            MarketRateContent(config, snapshot, series, render, accent, visual, blob, pickIntent, historyIntent)
+            MarketRateContent(repository, appWidgetId, visual, accent, blob)
         }
     }
 }
+
 
 /** Wave-blob widget — the widget's silhouette IS a circular wave. */
 class MarketRateWidget : BaseMarketRateGlanceWidget(MarketRateVisual.WAVE)
@@ -267,33 +246,105 @@ internal fun highLowLabels(series: WidgetSeries?): Pair<String, String>? {
     return "H ${formatRate(high)}" to "L ${formatRate(low)}"
 }
 
+/**
+ * One render's read of the store. The config sheet's preview runs the same
+ * [marketWidgetPlan] on the same numbers, so it never shows an element the
+ * widget then drops.
+ */
+private fun readMarketWidget(
+    context: Context,
+    repository: WidgetsRepository?,
+    appWidgetId: Int,
+    size: DpSize,
+    fontScale: Float,
+    visual: MarketRateVisual,
+    accentArgb: Int,
+): MarketRender {
+    val config = repository?.configs()?.firstOrNull { it.id == appWidgetId.toString() }
+    val snapshot = config?.let { c -> repository.snapshotFor(c) }
+    val series = config?.let { c -> repository.seriesFor(c) }
+    if (config == null || config.removed || snapshot == null) {
+        return MarketRender(config, snapshot, series, plan = null, chart = null)
+    }
+    val plan = marketWidgetPlan(
+        config = config,
+        snapshot = snapshot,
+        series = series,
+        size = size,
+        fontScale = fontScale,
+        visual = visual,
+    )
+    val chart = if (plan.hasChart && series != null && series.points.size >= 2) {
+        val width = size.width.value.roundToInt().coerceAtLeast(1)
+        val height = size.height.value.roundToInt().coerceAtLeast(1)
+        val chartWidth = chartWidthDp(width, minOf(width, height), visual)
+        val density = context.resources.displayMetrics.density
+        ChartArt(
+            bitmap = SparklineRenderer.render(
+                values = series.points.map { it.rate },
+                widthPx = (chartWidth * density).roundToInt().coerceAtLeast(2),
+                heightPx = (plan.chartHeightDp * density).roundToInt().coerceAtLeast(2),
+                // the line wears the palette accent when it rises over the
+                // range, the negative tint when it falls
+                lineArgb = if (series.isRising) accentArgb else NEGATIVE.toArgb(),
+                density = density,
+            ),
+            widthDp = chartWidth,
+            heightDp = plan.chartHeightDp,
+        )
+    } else {
+        null
+    }
+    return MarketRender(config, snapshot, series, plan, chart)
+}
+
+/**
+ * The widget.
+ *
+ * The store is read here rather than in `provideGlance`, and read again
+ * whenever the store or the cell changes. A composition outlives
+ * `provideGlance`: Glance keeps its session running for a while, and
+ * `update()` only re-runs `provideGlance` once the session has closed. A
+ * widget placed through the config sheet would otherwise go on showing
+ * what the launcher's at-drop render read — before any config existed.
+ */
 @Composable
 private fun MarketRateContent(
-    config: WidgetConfig?,
-    snapshot: WidgetSnapshot?,
-    series: WidgetSeries?,
-    render: MarketRender?,
-    accentArgb: Int,
+    repository: WidgetsRepository?,
+    appWidgetId: Int,
     visual: MarketRateVisual,
+    accentArgb: Int,
     blob: Bitmap?,
-    pickIntent: android.content.Intent,
-    historyIntent: android.content.Intent?,
 ) {
+    val context = LocalContext.current
+    val revision = if (repository != null) WidgetStore.revisionOf(repository) else 0L
+    // launcher-reported size — the plan fits this composition's own cell
+    val options = androidx.glance.appwidget.LocalAppWidgetOptions.current
+    val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: WidgetLayout.SMALL_CELL_DP
+    val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: WidgetLayout.SMALL_CELL_DP
+    val fontScale = context.resources.configuration.fontScale
+    val render = remember(revision, widthDp, heightDp, fontScale, visual) {
+        readMarketWidget(context, repository, appWidgetId, DpSize(widthDp.dp, heightDp.dp), fontScale, visual, accentArgb)
+    }
+    val config = render.config
+    val snapshot = render.snapshot
+    val series = render.series
     val accent = Color(accentArgb)
     // unconfigured → tapping opens the market picker; configured → history
-    val action = when {
-        config?.removed == true -> actionStartActivity(pairHistoryIntent(LocalContext.current, config.base, config.quote))
-        config == null -> actionStartActivity(pickIntent)
-        historyIntent != null -> actionStartActivity(historyIntent)
-        else -> actionStartActivity(pairHistoryIntent(LocalContext.current, config.base, config.quote))
+    val action = if (config == null) {
+        actionStartActivity(
+            Intent(context, MarketRateWidgetConfigActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } else {
+        actionStartActivity(pairHistoryIntent(context, config.base, config.quote))
     }
-    // launcher-reported size — compact styling below ~1.5 cells
-    val options = androidx.glance.appwidget.LocalAppWidgetOptions.current
-    val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 110
+    // compact styling below ~1.5 cells
     val compact = widthDp < 90
     val pairSize = if (compact) 9.sp else 11.sp
     // null while the first snapshot is still on its way — the loading look
-    val plan = render?.plan
+    val plan = render.plan
     val visible = plan?.visible.orEmpty()
     // the rate drops to the smaller type wherever the big one would not fit
     // on one line
@@ -403,7 +454,7 @@ private fun MarketRateContent(
                                 maxLines = plan?.inverseRateLines ?: 1,
                             )
                         }
-                        render?.chart?.let { chart ->
+                        render.chart?.let { chart ->
                             Image(
                                 provider = ImageProvider(chart.bitmap),
                                 contentDescription = null,

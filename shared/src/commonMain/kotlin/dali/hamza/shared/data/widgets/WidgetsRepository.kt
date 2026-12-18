@@ -48,14 +48,31 @@ class WidgetsRepository(
 
     fun configs(): List<WidgetConfig> = store.readConfigs()
 
+    /**
+     * Told about every write. A widget's composition re-reads the store
+     * when it fires instead of trusting what it read when it started: a
+     * composition outlives its `provideGlance` (Glance keeps the session
+     * running and does not re-run it on `update()`), so a widget placed
+     * through the config sheet would otherwise go on showing what the
+     * launcher's at-drop render read — before any config existed.
+     * One listener, assigned by the reader.
+     */
+    var onStoreChanged: (() -> Unit)? = null
+
+    private fun storeChanged() {
+        runCatching { onStoreChanged?.invoke() }
+    }
+
     /** Insert or replace one widget's config (keyed by [WidgetConfig.id]). */
     fun saveConfig(config: WidgetConfig) {
         val next = store.readConfigs().filterNot { it.id == config.id } + config
         store.saveConfigs(next)
+        storeChanged()
     }
 
     fun removeConfig(id: String) {
         store.saveConfigs(store.readConfigs().filterNot { it.id == id })
+        storeChanged()
     }
 
     /**
@@ -67,6 +84,7 @@ class WidgetsRepository(
         store.saveConfigs(
             store.readConfigs().map { if (it.id == id) it.copy(removed = true) else it },
         )
+        storeChanged()
     }
 
     fun hasConfigs(): Boolean = store.readConfigs().isNotEmpty()
@@ -110,7 +128,10 @@ class WidgetsRepository(
             val stored = store.readSeries()
             val wanted = stored.map { SeriesKey(it.base, it.quote, it.range) }.toSet() + key
             val next = refreshSeries(currencyApi, stored, wanted, currentEpochMillis())
-            if (next != stored) store.saveSeries(next)
+            if (next != stored) {
+                store.saveSeries(next)
+                storeChanged()
+            }
             next.firstOrNull { key.isSeriesOf(it) }
         }.getOrNull()
     }
@@ -137,7 +158,10 @@ class WidgetsRepository(
         }.orEmpty()
         if (configs.isEmpty() && defaultGridPairs.isEmpty()) {
             // nothing left to draw a chart for — do not keep stale lines around
-            if (store.readSeries().isNotEmpty()) store.saveSeries(emptyList())
+            if (store.readSeries().isNotEmpty()) {
+                store.saveSeries(emptyList())
+                storeChanged()
+            }
             return emptyList()
         }
 
@@ -158,6 +182,7 @@ class WidgetsRepository(
         val out = fetchSnapshots(currencyApi, wanted, now, yesterday)
         if (out.isNotEmpty()) {
             store.saveSnapshots(out)
+            storeChanged()
         }
         // the chart lines ride the same pass — before the widgets re-render
         runCatching { refreshSeriesFor(configs.filterNot { it.removed }, now) }
@@ -173,7 +198,10 @@ class WidgetsRepository(
             .toSet()
         if (wanted.isEmpty() && stored.isEmpty()) return
         val next = refreshSeries(currencyApi, stored, wanted, now)
-        if (next != stored) store.saveSeries(next)
+        if (next != stored) {
+            store.saveSeries(next)
+            storeChanged()
+        }
     }
 
     private companion object {
