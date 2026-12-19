@@ -33,6 +33,10 @@
 //       behaviour is unchanged from +88. The file then flips to the iOS
 //       sequence for ios-v0.20.0+106, and back to Android (90+) after
 //       the next Android tag.
+//  ANDROID STAGING (round 4): app-v0.20.0-stg+92 (Play highest 91) — the
+//       market widget rebuilt to the reference design: a small converter
+//       ("€41.07" for "1,000 CZK", money formatting, a date element, the
+//       light Porcelain theme by default, preview sizes in the config sheet).
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -52,4 +56,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 91
+CURRENT_PROJECT_VERSION = 92
