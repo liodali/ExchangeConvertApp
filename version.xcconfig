@@ -40,6 +40,10 @@
 //  ANDROID STAGING (round 5): app-v0.20.0-stg+93 (Play highest 92) — the
 //       same app as +92; the release now attaches an installable APK next to
 //       the Play upload instead of the AAB, which a phone cannot install.
+//  ANDROID STAGING (round 6): app-v0.20.0-stg+94 (Play highest 93) — the
+//       widget starts from the dark look again (theme still switchable),
+//       and a Quick Convert widget no longer turns into the grid after an
+//       app update (Glance's name map vs R8; WidgetKinds + keepnames).
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -59,4 +63,4 @@
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
 MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 93
+CURRENT_PROJECT_VERSION = 94
