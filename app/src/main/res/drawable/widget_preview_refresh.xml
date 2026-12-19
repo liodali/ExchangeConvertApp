@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The refresh disc as the picker previews show it (the widget draws its own bitmap) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:pathData="M16,16 m-16,0 a16,16 0 1,1 32,0 a16,16 0 1,1 -32,0"
+        android:fillColor="#3D3D3C" />
+    <path
+        android:pathData="M22,16 A6,6 0 1,1 20.2,11.4"
+        android:strokeColor="#E5E2E1"
+        android:strokeLineCap="round"
+        android:strokeWidth="2"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M20.2,11.4 L24,9.6 L21.6,14 Z"
+        android:fillColor="#E5E2E1" />
+</vector>

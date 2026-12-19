@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="market_widget_label">Cotação de mercado</string>
-    <string name="market_widget_card_label">Cotação de mercado</string>
     <string name="market_grid_widget_label">Mercados · Grade</string>
     <string name="gold_widget_label">Preço do ouro</string>
     <string name="quick_convert_widget_label">Conversão rápida</string>
     <string name="market_widget_config_label">Escolher mercado</string>
+    <!-- The market widget by size (plans/widgets.md): one entry per size in the launcher's list -->
+    <string name="market_widget_small_label">Mercado · Pequeno</string>
+    <string name="market_widget_medium_label">Mercado · Médio</string>
+    <string name="market_widget_large_label">Mercado · Grande</string>
+    <string name="market_widget_small_description">O que 1.000 de uma moeda compram e a variação diária.</string>
+    <string name="market_widget_medium_description">Adiciona o gráfico e a mínima e a máxima do período.</string>
+    <string name="market_widget_large_description">Tudo: gráfico, mínima e máxima, valores rápidos.</string>
+    <!-- The in-app widget designer (Account → Widgets → Add) -->
+    <string name="widget_cfg_size">Tamanho</string>
+    <string name="widget_cfg_size_small">Pequeno</string>
+    <string name="widget_cfg_size_medium">Médio</string>
+    <string name="widget_cfg_size_large">Grande</string>
+    <string name="widget_cfg_add_home">Adicionar à tela inicial</string>
+    <string name="widget_cfg_pin_unsupported">Seu launcher não pode adicionar widgets de dentro de um app. Toque e segure na tela inicial, abra Widgets e escolha um widget do Dinarly.</string>
+    <string name="widget_cfg_size_fixed_hint">Médio e Grande são widgets separados na lista de widgets do seu launcher.</string>
     <string name="widget_cfg_elements">Elementos</string>
     <string name="widget_cfg_element_rate">Valor convertido</string>
     <string name="widget_cfg_element_day_change">Variação diária</string>
@@ -13,7 +26,7 @@
     <string name="widget_cfg_element_chart">Gráfico</string>
     <string name="widget_cfg_element_high_low">Máxima / mínima</string>
     <string name="widget_cfg_chart_range">Período do gráfico</string>
-    <string name="widget_cfg_preview_hint">O que cabe no tamanho deste widget. Uma célula maior mostra mais.</string>
+    <string name="widget_cfg_preview_hint">O que este tamanho mostra. Um maior mostra mais.</string>
     <string name="widget_cfg_not_shown">Não exibido neste tamanho: %1$s</string>
     <string name="widget_cfg_element_quick_amounts">Valores rápidos</string>
     <string name="widget_cfg_theme">Tema</string>
@@ -28,7 +41,4 @@
     <string name="widget_cfg_amount_custom">Personalizado</string>
     <string name="widget_cfg_amount_hint">Quanto o widget converte</string>
     <string name="widget_cfg_element_date">Data</string>
-    <!-- The cell the sheet's preview is drawn for -->
-    <string name="widget_cfg_size">Tamanho da prévia</string>
-    <string name="widget_cfg_size_placed">Como posicionado</string>
 </resources>

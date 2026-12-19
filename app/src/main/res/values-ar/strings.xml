@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">دينارلي</string>
-    <string name="market_widget_label">سعر السوق</string>
-    <string name="market_widget_card_label">سعر السوق</string>
     <string name="market_grid_widget_label">الأسواق · شبكة</string>
     <string name="gold_widget_label">سعر الذهب</string>
     <string name="quick_convert_widget_label">تحويل سريع</string>
     <string name="market_widget_config_label">اختر السوق</string>
+    <!-- The market widget by size (plans/widgets.md): one entry per size in the launcher's list -->
+    <string name="market_widget_small_label">السوق · صغير</string>
+    <string name="market_widget_medium_label">السوق · متوسط</string>
+    <string name="market_widget_large_label">السوق · كبير</string>
+    <string name="market_widget_small_description">ما تشتريه 1,000 من عملة، والتغير اليومي.</string>
+    <string name="market_widget_medium_description">يضيف الرسم البياني وأدنى وأعلى سعر للفترة.</string>
+    <string name="market_widget_large_description">كل شيء: الرسم البياني، الأدنى والأعلى، المبالغ السريعة.</string>
+    <!-- The in-app widget designer (Account → Widgets → Add) -->
+    <string name="widget_cfg_size">الحجم</string>
+    <string name="widget_cfg_size_small">صغير</string>
+    <string name="widget_cfg_size_medium">متوسط</string>
+    <string name="widget_cfg_size_large">كبير</string>
+    <string name="widget_cfg_add_home">إضافة إلى الشاشة الرئيسية</string>
+    <string name="widget_cfg_pin_unsupported">لا يمكن لشاشة البدء إضافة الأدوات من داخل التطبيق. اضغط مطوّلًا على الشاشة الرئيسية ثم افتح الأدوات واختر أداة Dinarly.</string>
+    <string name="widget_cfg_size_fixed_hint">المتوسط والكبير أدوات منفصلة في قائمة أدوات شاشة البدء.</string>
     <string name="widget_cfg_elements">العناصر</string>
     <string name="widget_cfg_element_rate">المبلغ المحوّل</string>
     <string name="widget_cfg_element_day_change">التغير اليومي</string>
@@ -14,7 +27,7 @@
     <string name="widget_cfg_element_chart">الرسم البياني</string>
     <string name="widget_cfg_element_high_low">الأعلى / الأدنى</string>
     <string name="widget_cfg_chart_range">فترة الرسم البياني</string>
-    <string name="widget_cfg_preview_hint">ما يظهر في حجم الأداة هذا. الخلايا الأكبر تعرض المزيد.</string>
+    <string name="widget_cfg_preview_hint">ما يظهر في هذا الحجم. الحجم الأكبر يعرض المزيد.</string>
     <string name="widget_cfg_not_shown">لا يظهر بهذا الحجم: %1$s</string>
     <string name="widget_cfg_element_quick_amounts">مبالغ سريعة</string>
     <string name="widget_cfg_theme">المظهر</string>
@@ -29,7 +42,4 @@
     <string name="widget_cfg_amount_custom">مخصص</string>
     <string name="widget_cfg_amount_hint">المبلغ الذي يحوّله التطبيق المصغر</string>
     <string name="widget_cfg_element_date">التاريخ</string>
-    <!-- The cell the sheet's preview is drawn for -->
-    <string name="widget_cfg_size">حجم المعاينة</string>
-    <string name="widget_cfg_size_placed">كما تم وضعه</string>
 </resources>

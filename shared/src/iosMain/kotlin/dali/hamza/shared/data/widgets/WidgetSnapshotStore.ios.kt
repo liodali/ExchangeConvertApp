@@ -75,11 +75,25 @@ actual class WidgetSnapshotStore actual constructor() {
         return pending.map { it.base to it.quote }
     }
 
+    @kotlinx.serialization.Serializable
+    private data class PendingConfig(val config: WidgetConfig, val savedAt: Long)
+
+    actual fun savePendingConfig(config: WidgetConfig) =
+        write(PENDING_CONFIG_KEY, listOf(PendingConfig(config, dali.hamza.shared.platform.currentEpochMillis())))
+
+    actual fun takePendingConfig(): WidgetConfig? {
+        val pending = read<PendingConfig>(PENDING_CONFIG_KEY).firstOrNull() ?: return null
+        write(PENDING_CONFIG_KEY, emptyList<PendingConfig>())
+        if (dali.hamza.shared.platform.currentEpochMillis() - pending.savedAt > PENDING_CONFIG_TTL_MS) return null
+        return pending.config
+    }
+
     private companion object {
         const val CONFIGS_KEY = "widgets.configs.json"
         const val SNAPSHOTS_KEY = "widgets.snapshots.json"
         const val SERIES_KEY = "widgets.series.json"
         const val PENDING_KEY = "widgets.pending.json"
+        const val PENDING_CONFIG_KEY = "widgets.pending-config.json"
         const val APP_GROUP = "group.dali.hamza.ExchangeConvertApp"
     }
 }

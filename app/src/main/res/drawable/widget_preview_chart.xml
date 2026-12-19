@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sparkline as the picker previews show it (the default dark theme's mint line) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="64dp"
+    android:viewportWidth="100"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M4,46 L14,30 L24,40 L34,22 L44,34 L54,16 L64,28 L74,12 L84,24 L96,8 L96,62 L4,62 Z"
+        android:fillColor="#2B4EDEA3" />
+    <path
+        android:pathData="M4,46 L14,30 L24,40 L34,22 L44,34 L54,16 L64,28 L74,12 L84,24 L96,8"
+        android:strokeColor="#4EDEA3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M96,8 m-4.2,0 a4.2,4.2 0 1,1 8.4,0 a4.2,4.2 0 1,1 -8.4,0"
+        android:fillColor="#4EDEA3" />
+</vector>

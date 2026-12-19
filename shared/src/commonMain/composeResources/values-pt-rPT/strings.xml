@@ -88,7 +88,7 @@
     <string name="wg_kind_gold_desc">Preço do ouro por grama na sua moeda.</string>
     <string name="wg_gold_base_fixed">Ouro (fixo)</string>
     <string name="wg_kind_grid">Mercados · Grelha</string>
-    <string name="wg_kind_card_desc">Um par num cartão arredondado. Visual clássico.</string>
+    <string name="wg_kind_card_desc">Um par. Escolha o tamanho e o tema antes de o adicionar.</string>
     <string name="wg_kind_convert_desc">Introduza um valor e veja o valor convertido.</string>
     <string name="wg_forgotten">Removido da aplicação — mantenha premido o widget no ecrã inicial para o eliminar por completo</string>
     <string name="wg_ios_title">Adicionar a partir do ecrã inicial</string>

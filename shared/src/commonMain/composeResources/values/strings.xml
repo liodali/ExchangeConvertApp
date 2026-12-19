@@ -203,14 +203,14 @@
     <string name="wg_your_markets">YOUR MARKETS</string>
     <string name="wg_new_pair">NEW PAIR</string>
     <string name="wg_type">TYPE</string>
-    <string name="wg_kind_card">Market · Card</string>
+    <string name="wg_kind_card">Market</string>
     <string name="wg_kind_wave">Market · Wave</string>
     <string name="wg_kind_gold">Gold</string>
     <string name="wg_kind_gold_desc">Gold spot per gram in your currency.</string>
     <string name="wg_gold_base_fixed">Gold (fixed)</string>
     <string name="wg_kind_grid">Markets · Grid</string>
     <string name="wg_kind_convert">Quick Convert</string>
-    <string name="wg_kind_card_desc">One pair on a rounded card. Classic look.</string>
+    <string name="wg_kind_card_desc">One pair. Pick the size and the theme before it\'s added.</string>
     <string name="wg_kind_wave_desc">One pair inside a circular wave shape.</string>
     <string name="wg_kind_grid_desc">Up to three markets from your selection.</string>
     <string name="wg_kind_convert_desc">Type an amount, see the converted value.</string>

@@ -100,6 +100,12 @@ class WidgetsRepository(
 
     fun takePendingPairs(): List<Pair<String, String>>? = store.takePendingPairs()
 
+    /** Stash a whole design for the next market widget placed — see [WidgetSnapshotStore.savePendingConfig]. */
+    fun savePendingConfig(config: WidgetConfig) = store.savePendingConfig(config)
+
+    /** Return and clear the stashed design; null when there is none, or it has expired. */
+    fun takePendingConfig(): WidgetConfig? = store.takePendingConfig()
+
     /** Latest stored snapshot for one config; `null` before the first fetch. */
     fun snapshotFor(config: WidgetConfig): WidgetSnapshot? =
         store.readSnapshots().firstOrNull { it.base == config.base && it.quote == config.quote }
@@ -189,6 +195,15 @@ class WidgetsRepository(
         Napier.i(tag = TAG) { "refreshed ${out.size}/${wanted.size} widget snapshot(s)" }
         return out
     }
+
+    /**
+     * One pair's rate right now — for the designer's preview, before any
+     * widget exists. Never stored, never throws; `null` when it cannot be had.
+     */
+    suspend fun fetchSnapshot(base: String, quote: String): WidgetSnapshot? = runCatching {
+        val now = currentEpochMillis()
+        fetchSnapshots(currencyApi, listOf(base to quote), now, isoDateOf(now - DAY_MS)).firstOrNull()
+    }.getOrNull()
 
     /** Refresh the chart series of every widget that shows one. */
     private suspend fun refreshSeriesFor(active: List<WidgetConfig>, now: Long) {

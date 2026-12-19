@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rounded-card market widget (prEnT sketch) -->
+<!-- Market widget, Small: 2×2, not resizable — Medium and Large are their own entries -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="40dp"
-    android:minHeight="40dp"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/market_rate_card_loading"
     android:configure="dali.hamza.echangecurrencyapp.widgets.MarketRateWidgetConfigActivity"
-    android:previewLayout="@layout/market_rate_card_preview"
-    android:resizeMode="horizontal|vertical"
+    android:previewLayout="@layout/market_widget_small_preview"
+    android:description="@string/market_widget_small_description"
+    android:resizeMode="none"
+    android:widgetFeatures="reconfigurable"
     android:widgetCategory="home_screen" />

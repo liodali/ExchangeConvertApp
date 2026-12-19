@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The quick amounts panel in the default dark theme (picker previews) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#353534" />
+    <corners android:radius="14dp" />
+</shape>

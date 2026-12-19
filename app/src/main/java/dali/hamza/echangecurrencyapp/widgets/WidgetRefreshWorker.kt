@@ -70,6 +70,8 @@ internal object WidgetKinds {
 
     private val receivers: List<Class<out GlanceAppWidgetReceiver>> = listOf(
         MarketRateCardWidgetReceiver::class.java,
+        MarketMediumWidgetReceiver::class.java,
+        MarketLargeWidgetReceiver::class.java,
         MarketGridWidgetReceiver::class.java,
         QuickConvertWidgetReceiver::class.java,
         GoldWidgetReceiver::class.java,

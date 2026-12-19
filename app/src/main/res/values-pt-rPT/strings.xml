@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="market_widget_card_label">Cotação de mercado</string>
+    <string name="widget_cfg_add_home">Adicionar ao ecrã principal</string>
+    <string name="widget_cfg_pin_unsupported">O seu launcher não pode adicionar widgets a partir de uma app. Mantenha premido no ecrã principal, abra Widgets e escolha um widget do Dinarly.</string>
     <string name="market_grid_widget_label">Mercados · Grelha</string>
     <string name="widget_cfg_element_high_low">Máximo / mínimo</string>
     <string name="widget_cfg_not_shown">Não apresentado neste tamanho: %1$s</string>
     <string name="widget_cfg_element_quick_amounts">Valores rápidos</string>
     <string name="widget_cfg_theme">Tema</string>
     <string name="widget_cfg_waiting_data">A aguardar os seus dados: %1$s</string>
+    <string name="widget_cfg_size_small">Pequeno</string>
+    <string name="widget_cfg_size_medium">Médio</string>
+    <string name="widget_cfg_size_large">Grande</string>
+    <string name="widget_cfg_preview_hint">O que este tamanho mostra. Um maior mostra mais.</string>
 </resources>

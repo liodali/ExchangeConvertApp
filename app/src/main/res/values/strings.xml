@@ -198,12 +198,25 @@
         <item>ZWL":"Zimbabwean Dollar</item>
     </array>
     <!-- Market-rate widget (plans/widgets.md Phase 1) -->
-    <string name="market_widget_label">Market rate</string>
-    <string name="market_widget_card_label">Market rate</string>
     <string name="market_grid_widget_label">Markets · Grid</string>
     <string name="gold_widget_label">Gold Price</string>
     <string name="quick_convert_widget_label">Quick Convert</string>
     <string name="market_widget_config_label">Select market</string>
+    <!-- The market widget by size (plans/widgets.md): one entry per size in the launcher's list -->
+    <string name="market_widget_small_label">Market · Small</string>
+    <string name="market_widget_medium_label">Market · Medium</string>
+    <string name="market_widget_large_label">Market · Large</string>
+    <string name="market_widget_small_description">What 1,000 of a currency buys, and the day change.</string>
+    <string name="market_widget_medium_description">Adds the chart and the period\'s low and high.</string>
+    <string name="market_widget_large_description">Everything: chart, low and high, quick amounts.</string>
+    <!-- The in-app widget designer (Account → Widgets → Add) -->
+    <string name="widget_cfg_size">Size</string>
+    <string name="widget_cfg_size_small">Small</string>
+    <string name="widget_cfg_size_medium">Medium</string>
+    <string name="widget_cfg_size_large">Large</string>
+    <string name="widget_cfg_add_home">Add to home screen</string>
+    <string name="widget_cfg_pin_unsupported">Your launcher can\'t add widgets from inside an app. Long-press the home screen, open Widgets and pick a Dinarly widget.</string>
+    <string name="widget_cfg_size_fixed_hint">Medium and Large are separate widgets in your launcher\'s widget list.</string>
     <!-- Configurable market widget (plans/widgets-dynamic.md): the sheet's Elements section -->
     <string name="widget_cfg_elements">Elements</string>
     <string name="widget_cfg_element_rate">Converted amount</string>
@@ -212,7 +225,7 @@
     <string name="widget_cfg_element_chart">Chart</string>
     <string name="widget_cfg_element_high_low">High / low</string>
     <string name="widget_cfg_chart_range">Chart range</string>
-    <string name="widget_cfg_preview_hint">What fits at this widget\'s size. A larger cell shows more.</string>
+    <string name="widget_cfg_preview_hint">What this size shows. A larger size shows more.</string>
     <string name="widget_cfg_not_shown">Not shown at this size: %1$s</string>
     <string name="widget_cfg_element_quick_amounts">Quick amounts</string>
     <string name="widget_cfg_theme">Theme</string>
@@ -227,7 +240,4 @@
     <string name="widget_cfg_amount_custom">Custom</string>
     <string name="widget_cfg_amount_hint">How much the widget converts</string>
     <string name="widget_cfg_element_date">Date</string>
-    <!-- The cell the sheet's preview is drawn for -->
-    <string name="widget_cfg_size">Preview size</string>
-    <string name="widget_cfg_size_placed">As placed</string>
 </resources>

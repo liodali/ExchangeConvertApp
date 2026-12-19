@@ -49,6 +49,30 @@ fun formatWidgetMoney(value: Double, code: String, symbol: String?): String {
  */
 fun formatWidgetAmount(value: Double, code: String): String = formatWidgetCount(value) + " " + code
 
+/**
+ * A price with its currency — the widget's main number. From one unit up
+ * it always keeps its cents ("€937.50", "€41.07"), where a whole number
+ * would read as a different price; under one unit it shows four decimals
+ * ("€0.0411"), which a cent cannot carry. Whole from 100 is only for the
+ * quick amounts panel, which has to stay narrow ([formatWidgetMoney]).
+ */
+fun formatWidgetPrice(value: Double, code: String, symbol: String?): String {
+    val number = when {
+        !value.isFinite() -> formatWidgetNumber(value)
+        abs(value) >= 0.99995 -> {
+            val scaled = (abs(value) * 100).roundToLong()
+            (if (value < 0 && scaled != 0L) "-" else "") + groupThousands(scaled / 100) +
+                "." + (scaled % 100).toString().padStart(2, '0')
+        }
+        abs(value) >= 0.009_999_5 -> {
+            val scaled = (abs(value) * 10_000).roundToLong()
+            (if (value < 0 && scaled != 0L) "-" else "") + "0." + scaled.toString().padStart(4, '0')
+        }
+        else -> formatWidgetNumber(value)
+    }
+    return if (symbol != null) "$symbol$number" else "$number $code"
+}
+
 /** "1" · "1,000" — a count or an amount: whole numbers are written whole. */
 fun formatWidgetCount(value: Double): String =
     if (value.isFinite() && abs(value - round(value)) < 1e-9) groupThousands(value.roundToLong()) else formatWidgetNumber(value)
@@ -111,8 +135,8 @@ class WidgetLabels(
     /** "1,000 CZK" — what the big number converts. */
     val amount: String = formatWidgetAmount(config.baseAmount, config.base)
 
-    /** "€41.07" — [WidgetConfig.baseAmount] of the base, in the quote. */
-    val rate: String = formatWidgetMoney(config.baseAmount * snapshot.rate, config.quote, quoteSymbol)
+    /** "€41.07" — [WidgetConfig.baseAmount] of the base, in the quote, cents and all. */
+    val rate: String = formatWidgetPrice(config.baseAmount * snapshot.rate, config.quote, quoteSymbol)
 
     /** Day change in percent; null without a previous close. */
     val dayDeltaPercent: Double? = snapshot.dayDeltaPercent
@@ -133,13 +157,14 @@ class WidgetLabels(
         if (snapshot.rate > 0.0) "1 ${config.quote} = ${formatUnitRate(1.0 / snapshot.rate)} ${config.base}" else null
 
     /** The range's low and high, in the widget's own amount. */
-    val low: String? = series?.low?.let { formatWidgetMoney(config.baseAmount * it, config.quote, quoteSymbol) }
-    val high: String? = series?.high?.let { formatWidgetMoney(config.baseAmount * it, config.quote, quoteSymbol) }
+    val low: String? = series?.low?.let { formatWidgetPrice(config.baseAmount * it, config.quote, quoteSymbol) }
+    val high: String? = series?.high?.let { formatWidgetPrice(config.baseAmount * it, config.quote, quoteSymbol) }
 
     /**
      * The quick amounts panel's rows: the preset in the base, its value in
-     * the quote. The preset goes without its code — the amount line above
-     * has said which currency this is.
+     * the quote, written compact (whole from 100) so four rows fit a narrow
+     * panel. The preset goes without its code — the amount line above has
+     * said which currency this is.
      */
     val quickRows: List<Pair<String, String>> = QUICK_AMOUNT_PRESETS.map { preset ->
         formatWidgetNumber(preset) to formatWidgetMoney(preset * snapshot.rate, config.quote, quoteSymbol)

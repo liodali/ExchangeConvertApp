@@ -102,11 +102,28 @@ actual class WidgetSnapshotStore actual constructor() {
         return pending.map { it.base to it.quote }
     }
 
+    @kotlinx.serialization.Serializable
+    private data class PendingConfig(val config: WidgetConfig, val savedAt: Long)
+
+    actual fun savePendingConfig(config: WidgetConfig) {
+        val context = AndroidAppContext.appContext ?: return
+        write(context, PENDING_CONFIG_FILE, listOf(PendingConfig(config, System.currentTimeMillis())))
+    }
+
+    actual fun takePendingConfig(): WidgetConfig? {
+        val context = AndroidAppContext.appContext ?: return null
+        val pending = read<PendingConfig>(context, PENDING_CONFIG_FILE).firstOrNull() ?: return null
+        write(context, PENDING_CONFIG_FILE, emptyList<PendingConfig>())
+        if (System.currentTimeMillis() - pending.savedAt > PENDING_CONFIG_TTL_MS) return null
+        return pending.config
+    }
+
     private companion object {
         const val CONFIGS_FILE = "configs.json"
         const val SNAPSHOTS_FILE = "snapshots.json"
         const val SERIES_FILE = "series.json"
         const val PENDING_FILE = "pending.json"
+        const val PENDING_CONFIG_FILE = "pending-config.json"
     }
 }
 

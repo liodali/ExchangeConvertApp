@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -221,37 +223,47 @@ class MarketWidgetRenderTest {
     }
 
     @Test
-    fun theConfigSheetShowsTheOptionsAndItsPreviewAtEverySize() {
-        val id = bind(everything)
-        val manager = AppWidgetManager.getInstance(context)
-        listOf(Triple("small", 110, 130), Triple("wide", 250, 150), Triple("large", 250, 400)).forEach { (name, width, height) ->
-            manager.updateAppWidgetOptions(id, cell(width, height))
-            // the service applies new options in its own time; the sheet reads them as it starts
-            val applied = SystemClock.uptimeMillis() + 5_000
-            while (manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) != width &&
-                SystemClock.uptimeMillis() < applied
-            ) {
-                SystemClock.sleep(100)
-            }
-            assertEquals(
-                "$name: the widget's options were not applied before the sheet started",
-                width,
-                manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
-            )
+    fun theConfigSheetShowsSizeAndThemeFirstForEveryEntry() {
+        // one sheet per picker entry: each knows its own size and previews it
+        listOf(
+            Triple("small", MarketRateCardWidgetReceiver::class.java, 130 to 150),
+            Triple("medium", MarketMediumWidgetReceiver::class.java, 250 to 150),
+            Triple("large", MarketLargeWidgetReceiver::class.java, 250 to 400),
+        ).forEach { (name, receiver, _) ->
+            val id = bind(everything, receiver = receiver)
             val intent = Intent(context, MarketRateWidgetConfigActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             ActivityScenario.launch<MarketRateWidgetConfigActivity>(intent).use { scenario ->
                 SystemClock.sleep(1_500)
                 shot("config-sheet-$name-top")
-                // the options sit below the pair; bring them into view
+                instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 700 400").close()
+                SystemClock.sleep(900)
+                shot("config-sheet-$name-size-theme")
                 instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 700 400").close()
                 SystemClock.sleep(900)
                 shot("config-sheet-$name-options")
-                instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 700 400").close()
-                SystemClock.sleep(900)
-                shot("config-sheet-$name-preview")
                 scenario.onActivity { it.finish() }
             }
+        }
+    }
+
+    @Test
+    fun theDesignerOffersTheSizesAndTheThemeBeforeAnythingIsPlaced() {
+        // the in-app flow: no widget id, nothing placed — the sheet designs
+        val intent = Intent(context, MarketRateWidgetConfigActivity::class.java)
+            .putExtra(MarketRateWidgetConfigActivity.EXTRA_DESIGN, true)
+        ActivityScenario.launch<MarketRateWidgetConfigActivity>(intent).use { scenario ->
+            SystemClock.sleep(1_500)
+            // Medium is a tap away, and the preview follows; and a pair
+            // nobody placed yet gets its real rate for the preview
+            compose.onNodeWithText("Medium").performClick()
+            compose.waitForIdle()
+            SystemClock.sleep(4_000)
+            shot("designer-medium")
+            instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 700 400").close()
+            SystemClock.sleep(900)
+            shot("designer-medium-options")
+            scenario.onActivity { it.finish() }
         }
     }
 
@@ -299,15 +311,15 @@ class MarketWidgetRenderTest {
         assertEquals("$seen: nothing may stick out of the widget\n${describe(hostView)}", "", overflow(hostView))
         assertEquals("$seen: no line of text may be cut off\n${describe(hostView)}", "", clipped(hostView))
         // every render carries one full-size image for its background layer;
-        // the chart is one more, and the clickable refresh disc two (its
-        // ripple under the image)
+        // the chart is one more, the clickable refresh disc two (its ripple
+        // under the image), and the day change's drawn arrow one
         assertEquals(
-            "$seen: images are the background layer, the chart and the refresh disc\n${describe(hostView)}",
-            1 + (if (plan.hasChart) 1 else 0) + (if (plan.showsRefresh) 2 else 0),
+            "$seen: images are the background layer, the chart, the refresh disc and the arrow\n${describe(hostView)}",
+            1 + (if (plan.hasChart) 1 else 0) + (if (plan.showsRefresh) 2 else 0) +
+                (if (WidgetElement.DAY_CHANGE in visible) 1 else 0),
             drawn.views().count { it is ImageView },
         )
         assertEquals("$seen: the day change follows the plan", WidgetElement.DAY_CHANGE in visible, texts.any { it.endsWith("%") })
-        assertEquals("$seen: its arrow follows it", WidgetElement.DAY_CHANGE in visible, "↑" in texts)
         assertEquals("$seen: the date follows the plan", WidgetElement.DATE in visible, "Nov 30" in texts)
         assertEquals("$seen: the inverse rate follows the plan", WidgetElement.INVERSE_RATE in visible, labels.inverse in texts)
         assertEquals("$seen: the chip reads like the design (got $texts)", WidgetElement.DAY_CHANGE !in visible || "0.10%" in texts, true)
@@ -369,6 +381,7 @@ class MarketWidgetRenderTest {
         series: WidgetSeries? = this.series,
         theme: String = DEFAULT_WIDGET_THEME,
         amount: Double? = 1000.0,
+        receiver: Class<*> = MarketRateCardWidgetReceiver::class.java,
     ): Int {
         val koin = KoinPlatform.getKoin()
         val repository = koin.get<WidgetsRepository>()
@@ -382,7 +395,7 @@ class MarketWidgetRenderTest {
             awaitQuiet(repository, store)
         }
 
-        val id = allocateAndBind()
+        val id = allocateAndBind(receiver)
         repository.saveConfig(
             WidgetConfig(
                 id = id.toString(),
@@ -399,11 +412,11 @@ class MarketWidgetRenderTest {
         return id
     }
 
-    private fun allocateAndBind(): Int {
+    private fun allocateAndBind(receiver: Class<*> = MarketRateCardWidgetReceiver::class.java): Int {
         val outcome = IntArray(2)
         compose.runOnUiThread {
             val id = host.allocateAppWidgetId()
-            val bound = bindIfEnabled(id, ComponentName(context, MarketRateCardWidgetReceiver::class.java))
+            val bound = bindIfEnabled(id, ComponentName(context, receiver))
             outcome[0] = id
             outcome[1] = if (bound) 1 else 0
         }

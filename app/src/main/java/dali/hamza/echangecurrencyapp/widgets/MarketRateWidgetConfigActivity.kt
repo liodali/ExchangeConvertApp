@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -51,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,10 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +79,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import dali.hamza.echangecurrencyapp.R
+import dali.hamza.shared.platform.WidgetsHostBridge
 import dali.hamza.shared.common.DateUtils
 import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.data.storage.ISessionStorage
@@ -119,19 +124,27 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
 
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
 
+    /** A message from the designer — the launcher could not pin, say. */
+    private var designMessage by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The designer is this same sheet before anything is placed (Account →
+        // Widgets → Add): size and theme first, then "Add to home screen".
+        val designing = intent?.extras?.getBoolean(EXTRA_DESIGN, false) == true
         appWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID && !designing) {
             finish()
             return
         }
         // backing out must cancel the widget placement
-        setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+        if (!designing) {
+            setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+        }
 
         val koin = KoinPlatform.getKoin()
         val repository = koin?.get<WidgetsRepository>()
@@ -142,15 +155,28 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
         val storage = koin.get<ISessionStorage>()
         // which picker entry is being configured — the kind of a new
         // instance until its self-configuration stores one
-        val providerClass = AppWidgetManager.getInstance(this)
-            .getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
+        val providerClass = if (designing) {
+            ""
+        } else {
+            AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
+        }
+        // the market widget comes in three sizes, each its own picker entry
+        val placedSize = WidgetSizeOption.ofProvider(providerClass)
         // gold widgets get their own config surface: XAU base is fixed, the
         // user picks the display FIAT and the mass unit (g/oz/kg, oz default)
         val isGold = providerClass.endsWith("GoldWidgetReceiver")
         val glanceManager = GlanceAppWidgetManager(this)
-        val glanceId = glanceManager.getGlanceIdBy(appWidgetId)
-        // the cell the launcher gives this widget, for the sheet's preview
-        val cell = smallestWidgetSize(AppWidgetManager.getInstance(this).getAppWidgetOptions(appWidgetId))
+        val glanceId by lazy { glanceManager.getGlanceIdBy(appWidgetId) }
+        // the cell the sheet previews: the launcher's for a placed widget
+        // (fallback: its entry's nominal cell)
+        val cell = if (designing) {
+            WidgetSizeOption.SMALL.nominal
+        } else {
+            smallestWidgetSize(AppWidgetManager.getInstance(this).getAppWidgetOptions(appWidgetId))
+                .takeIf { placedSize == null }
+                ?: placedSize?.nominal
+                ?: DpSize(WidgetLayout.SMALL_CELL_DP.dp, WidgetLayout.SMALL_CELL_DP.dp)
+        }
         val codes = CurrenciesCatalog.currencies.map { it.name }
         // quick-select: existing widget pairs + Account market preferences
         val suggestions = buildList {
@@ -158,10 +184,13 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
             val prefsBase = storage.getCurrency().ifBlank { "USD" }
             storage.getMarketPreferences().filter { it != prefsBase }.forEach { add(prefsBase to it) }
         }.distinct()
-        // prefill chain: an existing config (reconfigure) → pin extras →
-        // pending pair from the Account add flow (launchers don't reliably
-        // forward pin extras) → session defaults
+        // prefill chain: an existing config (reconfigure) → a design stashed
+        // by the in-app designer (the launcher opened this sheet after the pin
+        // request) → pin extras → the pending pair from the add flow
+        // (launchers don't reliably forward pin extras) → session defaults.
+        // Both stashes are consumed here: this sheet is where they end.
         val existing = repository.configs().firstOrNull { it.id == appWidgetId.toString() }
+        val designed = runCatching { repository.takePendingConfig() }.getOrNull()
         // keep the widget's kind on reconfigure; a new instance takes the
         // kind of the picker entry it was dropped from
         val existingType = existing?.type ?: providerWidgetType(providerClass) ?: WidgetType.MARKET_CARD
@@ -171,11 +200,17 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
         val prefillQuote = intent?.extras?.getString(dali.hamza.shared.platform.WidgetExtras.PREFILL_QUOTE)
         val pending = runCatching { repository.takePendingPair() }.getOrNull()
         val fallbackBase = storage.getCurrency().ifBlank { "USD" }
-        val defaultBase = existing?.base ?: prefillBase ?: pending?.first ?: fallbackBase
+        val defaultBase = existing?.base ?: designed?.base ?: prefillBase ?: pending?.first ?: fallbackBase
         val defaultQuote = existing?.quote
+            ?: designed?.quote
             ?: prefillQuote
             ?: pending?.second
             ?: if (defaultBase == "USD") "EUR" else "USD"
+        // what a new widget starts from: the design when there is one, else
+        // what a cell of this size shows by default
+        val defaults = existing ?: designed
+        val defaultSizeClass = placedSize?.sizeClass ?: WidgetSizeOption.SMALL.sizeClass
+        val hostBridge = runCatching { koin.get<WidgetsHostBridge>() }.getOrNull()
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Color(0xFF131313))) {
@@ -222,20 +257,31 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                     initialBase = defaultBase,
                     initialQuote = defaultQuote,
                     suggested = suggestions,
+                    // the designer designs the market widget; a picker entry
+                    // knows its size
+                    design = if (designing && isSingleMarket) DesignSetup else null,
+                    placedSize = placedSize.takeIf { isSingleMarket },
+                    designMessage = designMessage,
                     elements = if (isSingleMarket) {
                         ElementsSetup(
-                            // the widget's stored theme; a new widget starts from the dark look
-                            initialTheme = WidgetTheme.fromStored(existing?.theme).stored,
+                            // the widget's stored theme; a new one starts from the dark look
+                            initialTheme = WidgetTheme.fromStored(defaults?.theme).stored,
                             cell = cell,
-                            initialElements = existing?.elements ?: DEFAULT_WIDGET_ELEMENTS,
-                            initialRange = existing?.chartRange ?: WidgetChartRange.ONE_MONTH,
-                            initialAmount = existing?.baseAmount ?: DEFAULT_WIDGET_AMOUNT,
+                            initialElements = defaults?.elements
+                                ?: WidgetLayout.defaultElementsFor(defaultSizeClass),
+                            initialRange = defaults?.chartRange ?: WidgetChartRange.ONE_MONTH,
+                            // a widget that stored no amount reconfigures to the default
+                            initialAmount = defaults?.amount ?: DEFAULT_WIDGET_AMOUNT,
                         )
                     } else {
                         null
                     },
                     storedSnapshot = { b, q ->
                         runCatching { repository.snapshotFor(WidgetConfig(id = "", base = b, quote = q)) }.getOrNull()
+                    },
+                    // a pair nobody placed yet has no stored rate: ask for it
+                    fetchSnapshot = { b, q ->
+                        runCatching { withTimeoutOrNull(RATE_TIMEOUT_MS) { repository.fetchSnapshot(b, q) } }.getOrNull()
                     },
                     storedSeries = { b, q, range ->
                         runCatching {
@@ -278,13 +324,51 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                             finish()
                         }
                     },
-                    onCancel = { finish() },
+                    onDesign = { base, quote, size, amount, elements, chartRange, theme ->
+                        lifecycleScope.launch {
+                            val config = WidgetConfig(
+                                id = "",
+                                type = WidgetType.MARKET_CARD,
+                                base = base,
+                                quote = quote,
+                                amount = amount,
+                                elements = elements,
+                                chartRange = chartRange,
+                                theme = theme.stored,
+                            )
+                            // the design travels with the pin: the widget adopts it
+                            // whether or not the launcher opens this sheet
+                            repository.savePendingConfig(config)
+                            withTimeoutOrNull(SERIES_TIMEOUT_MS) { repository.ensureSeries(config) }
+                            val pinned = (hostBridge as? WidgetsHostBridgeAndroid)?.requestPin(size, base, quote) == true
+                            if (pinned) {
+                                finish()
+                            } else {
+                                designMessage = getString(R.string.widget_cfg_pin_unsupported)
+                            }
+                        }
+                    },
+                    onCancel = {
+                        if (designing) runCatching { repository.takePendingPair() }
+                        finish()
+                    },
                 )
                 }
             }
         }
     }
+
+    companion object {
+        /** The sheet runs as the in-app designer (nothing is placed yet). */
+        const val EXTRA_DESIGN = "widget.extra.DESIGN"
+    }
 }
+
+/** The designer: nothing is placed yet, the sheet adds the widget itself. */
+private object DesignSetup
+
+/** How long the preview waits for a pair's rate. */
+private const val RATE_TIMEOUT_MS = 5_000L
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -295,9 +379,18 @@ private fun ConfigScreen(
     suggested: List<Pair<String, String>>,
     /** Non-null for the configurable market widget. */
     elements: ElementsSetup?,
+    /** Non-null in the designer: nothing is placed yet, the sheet adds the widget. */
+    design: DesignSetup?,
+    /** A pair's live rate for the preview, when none is stored. */
+    fetchSnapshot: suspend (base: String, quote: String) -> WidgetSnapshot?,
+    /** The size of the picker entry being configured, when it is a market size. */
+    placedSize: WidgetSizeOption?,
+    /** What the designer wants said back — the launcher could not pin, say. */
+    designMessage: String?,
     storedSnapshot: (base: String, quote: String) -> WidgetSnapshot?,
     storedSeries: (base: String, quote: String, range: WidgetChartRange) -> WidgetSeries?,
     onConfirm: (base: String, quote: String, amount: Double, elements: List<WidgetElement>, chartRange: WidgetChartRange, theme: WidgetTheme) -> Unit,
+    onDesign: (base: String, quote: String, size: WidgetSizeOption, amount: Double, elements: List<WidgetElement>, chartRange: WidgetChartRange, theme: WidgetTheme) -> Unit,
     onCancel: () -> Unit,
 ) {
     var base by remember { mutableStateOf(initialBase) }
@@ -311,8 +404,9 @@ private fun ConfigScreen(
     var customAmount by remember { mutableStateOf(elements != null && elements.initialAmount !in AMOUNT_PRESETS) }
     var customText by remember { mutableStateOf(formatWidgetCount(elements?.initialAmount ?: DEFAULT_WIDGET_AMOUNT)) }
     var amountError by remember { mutableStateOf(false) }
-    // the cell the preview is drawn for: null = the one the launcher reports
-    var previewSize by remember { mutableStateOf<DpSize?>(null) }
+    // in the designer the size is the user's choice — it picks the entry the
+    // launcher is asked to add; a picker entry's size is fixed
+    var size by remember { mutableStateOf(WidgetSizeOption.SMALL) }
     // null = pair fields, 0 = picking base, 1 = picking quote
     var pickerOpen by remember { mutableStateOf<Int?>(null) }
     var query by remember { mutableStateOf("") }
@@ -487,12 +581,19 @@ private fun ConfigScreen(
                             onCustomText = ::typeCustomAmount,
                             amountError = amountError,
                             storedSnapshot = storedSnapshot,
+                            fetchSnapshot = fetchSnapshot,
                             storedSeries = storedSeries,
-                            cell = previewSize ?: elements.cell,
-                            placedCell = elements.cell,
-                            onCell = { previewSize = it },
+                            cell = if (design != null) size.nominal else elements.cell,
+                            placedSize = placedSize,
+                            designing = design != null,
+                            size = size,
+                            onSize = { size = it },
                         )
                     }
+                }
+                if (designMessage != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(designMessage.orEmpty(), fontSize = 12.sp, color = Color(0xFFE9C349))
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -500,10 +601,19 @@ private fun ConfigScreen(
                     Spacer(Modifier.width(12.dp))
                     // a widget of nothing but its pair label is no widget
                     OutlinedButton(
-                        onClick = { onConfirm(base, quote, amount, selected, chartRange, theme) },
+                        onClick = {
+                            if (design != null) {
+                                onDesign(base, quote, size, amount, selected, chartRange, theme)
+                            } else {
+                                onConfirm(base, quote, amount, selected, chartRange, theme)
+                            }
+                        },
                         enabled = base != quote && selected.any { it != WidgetElement.PAIR } && !(customAmount && amountError),
                     ) {
-                        Text("Add widget", color = Color(0xFF4EDEA3))
+                        Text(
+                            if (design != null) stringResource(R.string.widget_cfg_add_home) else "Add widget",
+                            color = Color(0xFF4EDEA3),
+                        )
                     }
                 }
             }
@@ -514,7 +624,7 @@ private fun ConfigScreen(
 
 /** What the Elements section needs for one market widget instance. */
 private class ElementsSetup(
-    /** The cell the launcher reports for the instance; a 2×2 one when it reports none. */
+    /** The cell the preview is drawn for: the launcher's for a placed widget. */
     val cell: DpSize,
     /** The stored theme name; the theme a widget without one keeps. */
     val initialTheme: String,
@@ -649,18 +759,35 @@ private fun ElementsSection(
     onCustomText: (String) -> Unit,
     amountError: Boolean,
     storedSnapshot: (String, String) -> WidgetSnapshot?,
+    fetchSnapshot: suspend (base: String, quote: String) -> WidgetSnapshot?,
     storedSeries: (String, String, WidgetChartRange) -> WidgetSeries?,
     cell: DpSize,
-    /** The cell the launcher reports for the instance, for the "as placed" chip. */
-    placedCell: DpSize,
-    onCell: (DpSize?) -> Unit,
+    /** The size of the picker entry being configured; null in the designer. */
+    placedSize: WidgetSizeOption?,
+    designing: Boolean,
+    /** The designer's chosen size. */
+    size: WidgetSizeOption,
+    onSize: (WidgetSizeOption) -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val languageTag = currentLanguageTag()
     val context = LocalContext.current
     val words = remember(languageTag, base, quote) { widgetStrings(context, base, quote, languageTag) }
-    val data = remember(base, quote, chartRange, amount, languageTag) {
-        previewData(base, quote, chartRange, amount, storedSnapshot, storedSeries, languageTag)
+    // a pair with no stored rate yet (nobody placed it) gets its real one
+    // for the preview; until it arrives the preview draws a neutral sample
+    var liveRates by remember { mutableStateOf<Map<Pair<String, String>, WidgetSnapshot>>(emptyMap()) }
+    LaunchedEffect(base, quote) {
+        if (storedSnapshot(base, quote) == null && (base to quote) !in liveRates) {
+            fetchSnapshot(base, quote)?.let { liveRates = liveRates + ((base to quote) to it) }
+        }
+    }
+    val data = remember(base, quote, chartRange, amount, languageTag, liveRates) {
+        previewData(
+            base, quote, chartRange, amount,
+            storedSnapshot = { b, q -> storedSnapshot(b, q) ?: liveRates[b to q] },
+            storedSeries = storedSeries,
+            languageTag = languageTag,
+        )
     }
     val plan = remember(selected, data, cell, fontScale, words, languageTag) {
         marketWidgetPlan(
@@ -678,6 +805,84 @@ private fun ElementsSection(
     val waiting = selected.filter { !data.canDraw(it) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Size and theme first — what the widget is, before what it says.
+        // In the designer the size picks the entry the launcher is asked to
+        // add; a picker entry's size is fixed, and the other sizes are their
+        // own entries.
+        SectionLabel(stringResource(R.string.widget_cfg_size))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            WidgetSizeOption.entries.forEach { option ->
+                val chosen = if (designing) option == size else option == placedSize
+                ElementChip(
+                    label = sizeLabel(option),
+                    selected = chosen,
+                    enabled = designing,
+                    onClick = { onSize(option) },
+                )
+            }
+        }
+        if (!designing && placedSize != null) {
+            Text(
+                stringResource(R.string.widget_cfg_size_fixed_hint),
+                fontSize = 11.sp,
+                color = Color(0xFF8F9097),
+            )
+        }
+        SectionLabel(stringResource(R.string.widget_cfg_theme))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WidgetTheme.entries.forEach { candidate ->
+                val chosen = candidate.stored == selectedTheme.stored
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (chosen) Color(0x294EDEA3) else Color(0xFF2A2A2A),
+                    contentColor = if (chosen) Color(0xFF4EDEA3) else Color(0xFFE5E2E1),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onTheme(candidate) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(candidate.surface)
+                                .border(1.dp, candidate.textPrimary.copy(alpha = 0.5f), RoundedCornerShape(7.dp)),
+                        )
+                        Text(candidate.label, fontSize = 12.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+        WidgetPreview(plan = plan, data = data, words = words, theme = selectedTheme, cell = cell)
+        Text(
+            stringResource(R.string.widget_cfg_preview_hint),
+            fontSize = 11.sp,
+            color = Color(0xFF8F9097),
+        )
+        // map is inline, so the labels can be resolved composable by composable
+        if (notShown.isNotEmpty()) {
+            val names = notShown.map { elementLabel(it) }
+            Text(
+                stringResource(R.string.widget_cfg_not_shown, names.joinToString(", ")),
+                fontSize = 11.sp,
+                color = Color(0xFFE9C349),
+            )
+        }
+        if (waiting.isNotEmpty()) {
+            val names = waiting.map { elementLabel(it) }
+            Text(
+                stringResource(R.string.widget_cfg_waiting_data, names.joinToString(", ")),
+                fontSize = 11.sp,
+                color = Color(0xFF8F9097),
+            )
+        }
         SectionLabel(stringResource(R.string.widget_cfg_amount))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -730,78 +935,14 @@ private fun ElementsSection(
                 }
             }
         }
-        // the cell the preview is drawn for — the launcher's own, or a shape
-        // the user may resize the widget to later
-        SectionLabel(stringResource(R.string.widget_cfg_size))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ElementChip(
-                label = stringResource(R.string.widget_cfg_size_placed),
-                selected = placedCell == cell,
-                onClick = { onCell(null) },
-            )
-            // a preset that is the launcher's own cell would only repeat the first chip
-            PREVIEW_CELLS.filter { it.second != placedCell }.forEach { (label, size) ->
-                ElementChip(label = label, selected = size == cell, onClick = { onCell(size) })
-            }
-        }
-        WidgetPreview(plan = plan, data = data, words = words, theme = selectedTheme, cell = cell)
-        Text(
-            stringResource(R.string.widget_cfg_preview_hint),
-            fontSize = 11.sp,
-            color = Color(0xFF8F9097),
-        )
-        // map is inline, so the labels can be resolved composable by composable
-        if (notShown.isNotEmpty()) {
-            val names = notShown.map { elementLabel(it) }
-            Text(
-                stringResource(R.string.widget_cfg_not_shown, names.joinToString(", ")),
-                fontSize = 11.sp,
-                color = Color(0xFFE9C349),
-            )
-        }
-        if (waiting.isNotEmpty()) {
-            val names = waiting.map { elementLabel(it) }
-            Text(
-                stringResource(R.string.widget_cfg_waiting_data, names.joinToString(", ")),
-                fontSize = 11.sp,
-                color = Color(0xFF8F9097),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel(stringResource(R.string.widget_cfg_theme))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WidgetTheme.entries.forEach { candidate ->
-                    val chosen = candidate.stored == selectedTheme.stored
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (chosen) Color(0x294EDEA3) else Color(0xFF2A2A2A),
-                        contentColor = if (chosen) Color(0xFF4EDEA3) else Color(0xFFE5E2E1),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onTheme(candidate) },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(candidate.surface)
-                                    .border(1.dp, candidate.textPrimary.copy(alpha = 0.5f), RoundedCornerShape(7.dp)),
-                            )
-                            Text(candidate.label, fontSize = 12.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
-                        }
-                    }
-                }
-            }
-        }
     }
+}
+
+@Composable
+private fun sizeLabel(size: WidgetSizeOption): String = when (size) {
+    WidgetSizeOption.SMALL -> stringResource(R.string.widget_cfg_size_small)
+    WidgetSizeOption.MEDIUM -> stringResource(R.string.widget_cfg_size_medium)
+    WidgetSizeOption.LARGE -> stringResource(R.string.widget_cfg_size_large)
 }
 
 @Composable
@@ -809,16 +950,17 @@ private fun SectionLabel(label: String) {
     Text(label.uppercase(), fontSize = 10.sp, color = Color(0xFF8F9097))
 }
 
-/** One of the sheet's pills — selected ones take the accent. */
+/** One of the sheet's pills — selected ones take the accent; a disabled one only shows. */
 @Composable
-private fun ElementChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ElementChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (selected) Color(0x294EDEA3) else Color(0xFF2A2A2A),
         contentColor = if (selected) Color(0xFF4EDEA3) else Color(0xFFE5E2E1),
         modifier = Modifier
+            .alpha(if (enabled || selected) 1f else 0.45f)
             .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() },
+            .clickable(enabled = enabled) { onClick() },
     ) {
         Text(
             label,
@@ -830,16 +972,6 @@ private fun ElementChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 // ---- the preview: the widget's three layouts, drawn at the cell's real size ----------------------------
-
-/** Launcher cells the preview can be drawn for — "columns × rows" on a typical phone. */
-private val PREVIEW_CELLS: List<Pair<String, DpSize>> = listOf(
-    "2×2" to DpSize(110.dp, 110.dp),
-    "2×3" to DpSize(110.dp, 200.dp),
-    "4×1" to DpSize(250.dp, 82.dp),
-    "4×2" to DpSize(250.dp, 150.dp),
-    "4×3" to DpSize(250.dp, 300.dp),
-    "4×4" to DpSize(250.dp, 400.dp),
-)
 
 private const val PREVIEW_MAX_SIDE_DP = 200f
 private const val PREVIEW_SCALE = 1.3f
@@ -996,7 +1128,12 @@ private fun PreviewDayChange(plan: WidgetLayoutPlan, data: PreviewData, theme: W
     Row(verticalAlignment = Alignment.CenterVertically) {
         PreviewText(formatWidgetPercent(delta) + "%", color, plan.textSp, bold = true, scale = scale)
         Spacer(Modifier.width(scale.dp(WidgetLayout.CHIP_ARROW_GAP_DP)))
-        PreviewText(if (rising) "↑" else "↓", color, plan.textSp, bold = false, scale = scale)
+        Image(
+            painter = painterResource(if (rising) R.drawable.widget_arrow_up else R.drawable.widget_arrow_down),
+            contentDescription = null,
+            modifier = Modifier.size(scale.dp(plan.arrowDp)),
+            colorFilter = ColorFilter.tint(color),
+        )
     }
 }
 

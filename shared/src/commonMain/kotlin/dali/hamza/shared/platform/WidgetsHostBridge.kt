@@ -42,6 +42,14 @@ interface WidgetsHostBridge {
     /** Open the host's configuration UI for widget instance [id]. */
     fun reconfigure(id: String)
 
+    /**
+     * Open a designer for a new market widget — size, theme, amount,
+     * elements — before anything is placed, and add it from there.
+     * `false` where the platform has none, and the caller falls back to
+     * [requestPin] for the pair it stashed.
+     */
+    fun designMarketWidget(base: String, quote: String): Boolean = false
+
     /** Trigger an immediate refresh of every placed widget. */
     fun refreshAll()
 

@@ -27,6 +27,16 @@ class WidgetTextTest {
     }
 
     @Test
+    fun pricesKeepTheirCents() {
+        // the main number always shows its cents where it has any
+        assertEquals("€937.50", formatWidgetPrice(937.5, "EUR", "€"))
+        assertEquals("$1,083.40", formatWidgetPrice(1083.4, "USD", "$"))
+        // under a cent the precision comes back
+        assertEquals("€0.0391", formatWidgetPrice(0.0391, "EUR", "€"))
+        assertEquals("41.07 TND", formatWidgetPrice(41.07, "TND", null))
+    }
+
+    @Test
     fun moneyWearsItsSignOrItsCode() {
         assertEquals("€41.07", formatWidgetMoney(41.07, "EUR", "€"))
         assertEquals("$1,083", formatWidgetMoney(1083.4, "USD", "$"))

@@ -41,8 +41,12 @@ abstract class BaseMarketRateReceiver(
 
 /** Wave-blob look (`RxvJn` sketch) — the widget shape is a circular wave. */
 
-/** Rounded-card look (`prEnT` sketch). */
+/** The market widget, Small (`prEnT` sketch): the 2×2 entry of the picker. */
 class MarketRateCardWidgetReceiver : BaseMarketRateReceiver(MarketRateCardWidget())
+/** The market widget, Medium: the 4×2 entry — the chart beside the texts. */
+class MarketMediumWidgetReceiver : BaseMarketRateReceiver(MarketRateCardWidget())
+/** The market widget, Large: the 4×4 entry — everything stacked under a header. */
+class MarketLargeWidgetReceiver : BaseMarketRateReceiver(MarketRateCardWidget())
 
 /** Markets grid (`p7ayhz` sketch) — follows Account market preferences. */
 class MarketGridWidgetReceiver : BaseMarketRateReceiver(MarketGridWidget())

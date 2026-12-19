@@ -33,6 +33,7 @@ class WidgetsHostBridgeAndroid(
         val provider = ComponentName(
             context,
             when (kind) {
+                // the Small entry; the other sizes go through [requestPin] below
                 WidgetKind.MARKET_CARD -> MarketRateCardWidgetReceiver::class.java
                 // wave widgets were retired — re-pinning falls back to the card
                 WidgetKind.MARKET_WAVE -> MarketRateCardWidgetReceiver::class.java
@@ -41,11 +42,33 @@ class WidgetsHostBridgeAndroid(
                 WidgetKind.GOLD -> GoldWidgetReceiver::class.java
             },
         )
-        val extras = Bundle().apply {
-            putString(WidgetExtras.PREFILL_BASE, base)
-            putString(WidgetExtras.PREFILL_QUOTE, quote)
-        }
-        appWidgetManager.requestPinAppWidget(provider, extras, null)
+        appWidgetManager.requestPinAppWidget(provider, prefills(base, quote), null)
+    }
+
+    private fun prefills(base: String, quote: String): Bundle = Bundle().apply {
+        putString(WidgetExtras.PREFILL_BASE, base)
+        putString(WidgetExtras.PREFILL_QUOTE, quote)
+    }
+
+    /**
+     * Ask the launcher to add a market widget of [size] — the entry the
+     * in-app designer settled on. `false` when the launcher can't pin.
+     */
+    fun requestPin(size: WidgetSizeOption, base: String, quote: String): Boolean {
+        if (!canPin) return false
+        appWidgetManager.requestPinAppWidget(size.provider(context), prefills(base, quote), null)
+        return true
+    }
+
+    /** The designer: the market widget's own sheet, before anything is placed. */
+    override fun designMarketWidget(base: String, quote: String): Boolean {
+        context.startActivity(
+            Intent(context, MarketRateWidgetConfigActivity::class.java)
+                .putExtra(MarketRateWidgetConfigActivity.EXTRA_DESIGN, true)
+                .putExtras(prefills(base, quote))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        return true
     }
 
     override fun reconfigure(id: String) {

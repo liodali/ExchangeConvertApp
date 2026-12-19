@@ -39,18 +39,41 @@
             android:value="false" />
 
         <!-- Home-screen widget (plans/widgets.md): one configurable market
-             widget — Small / Wide / Large layouts by cell size. Shares the
-             config activity. -->
+             widget listed by size — Small (2×2), Medium (4×2), Large (4×4) —
+             so the picker shows what each looks like. All three render with
+             MarketRateCardWidget and share the config activity. -->
         <receiver
             android:name=".widgets.MarketRateCardWidgetReceiver"
             android:exported="false"
-            android:label="@string/market_widget_card_label">
+            android:label="@string/market_widget_small_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/market_rate_card_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MarketMediumWidgetReceiver"
+            android:exported="false"
+            android:label="@string/market_widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/market_widget_medium_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MarketLargeWidgetReceiver"
+            android:exported="false"
+            android:label="@string/market_widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/market_widget_large_info" />
         </receiver>
         <receiver
             android:name=".widgets.MarketGridWidgetReceiver"

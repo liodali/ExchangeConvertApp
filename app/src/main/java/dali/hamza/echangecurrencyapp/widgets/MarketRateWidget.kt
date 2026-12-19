@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -103,19 +104,26 @@ class MarketRateCardWidget : GlanceAppWidget() {
         val repository = KoinPlatform.getKoin()?.get<WidgetsRepository>()
 
         // Self-configuration: launchers like Funtouch place the widget
-        // WITHOUT running the config activity — adopt the pair stashed by
-        // the Account add flow (or a pin extra handoff) and fetch its rate.
+        // WITHOUT running the config activity — adopt the design stashed by
+        // the in-app widget designer (size, theme, amount, elements), else
+        // the pair stashed by the add flow, with what a cell of this size
+        // shows by default.
         if (repository?.configs()?.none { it.id == appWidgetId.toString() } == true) {
-            repository.takePendingPair()?.let { pending ->
-                repository.saveConfig(
+            val designed = repository.takePendingConfig()
+            val pending = repository.takePendingPair()
+            val config = designed?.copy(id = appWidgetId.toString(), removed = false)
+                ?: pending?.let { pair ->
                     WidgetConfig(
                         id = appWidgetId.toString(),
-                        base = pending.first,
-                        quote = pending.second,
+                        base = pair.first,
+                        quote = pair.second,
                         amount = DEFAULT_WIDGET_AMOUNT,
+                        elements = WidgetLayout.defaultElementsFor(sizeClassOf(context, id)),
                         theme = DEFAULT_WIDGET_THEME,
-                    ),
-                )
+                    )
+                }
+            config?.let {
+                repository.saveConfig(it)
                 WidgetRefreshScheduler.refreshNow(context)
             }
         }
@@ -238,6 +246,16 @@ private fun readMarketWidget(
         date,
         chart,
         refreshIcon,
+    )
+}
+
+/** Which arrangement the launcher's smallest cell for this instance gets; Small when it reports none. */
+private suspend fun sizeClassOf(context: Context, id: GlanceId): WidgetSizeClass {
+    val smallest = GlanceAppWidgetManager(context).getAppWidgetSizes(id).minByOrNull { it.width.value }
+        ?: return WidgetSizeClass.SMALL
+    return WidgetLayout.sizeClassOf(
+        widthDp = smallest.width.value.roundToInt(),
+        contentHeightDp = smallest.height.value.roundToInt() - 2 * WidgetLayout.PADDING_VERTICAL_DP,
     )
 }
 
@@ -585,10 +603,12 @@ private fun DayChangeText(render: MarketRender, plan: WidgetLayoutPlan) {
             style = render.theme.tStyle(color, plan.textSp.sp),
         )
         Spacer(modifier = GlanceModifier.width(WidgetLayout.CHIP_ARROW_GAP_DP.dp))
-        Text(
-            if (rising) "↑" else "↓",
-            maxLines = 1,
-            style = render.theme.tStyle(color, plan.textSp.sp, bold = false),
+        // drawn, not typed: the glyph is missing from some phones' fonts
+        Image(
+            provider = ImageProvider(if (rising) R.drawable.widget_arrow_up else R.drawable.widget_arrow_down),
+            contentDescription = null,
+            modifier = GlanceModifier.size(plan.arrowDp.dp),
+            colorFilter = ColorFilter.tint(ColorProvider(color)),
         )
     }
 }

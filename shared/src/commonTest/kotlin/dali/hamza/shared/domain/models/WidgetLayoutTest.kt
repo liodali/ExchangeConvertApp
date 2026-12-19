@@ -286,6 +286,29 @@ class WidgetLayoutTest {
     }
 
     @Test
+    fun defaultsGrowWithTheCell() {
+        // nobody chose: the pair and the converted amount always, the day
+        // change on any cell, the chart from a wide one, the rest from a large one
+        val small = WidgetLayout.defaultElementsFor(WidgetSizeClass.SMALL)
+        val wide = WidgetLayout.defaultElementsFor(WidgetSizeClass.WIDE)
+        val large = WidgetLayout.defaultElementsFor(WidgetSizeClass.LARGE)
+
+        assertEquals(listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.DAY_CHANGE), small)
+        assertEquals(small + listOf(WidgetElement.CHART, WidgetElement.PERIOD_HIGH_LOW), wide)
+        assertEquals(everything, large)
+        // and each set is what its own cell can actually draw
+        assertEquals(WidgetSizeClass.SMALL, WidgetLayout.sizeClassOf(130, 134))
+        assertEquals(wide, WidgetLayout.plan(wide, widthDp = 250, contentHeightDp = 134, labels = labels).visible)
+        assertEquals(large, WidgetLayout.plan(large, widthDp = 250, contentHeightDp = 384, labels = labels).visible)
+    }
+
+    @Test
+    fun theArrowIsBilledWhereItIsDrawn() {
+        // a square of 0.6 em at the chip's size: 8 dp at 13 sp
+        assertEquals(8, wide(original).arrowDp)
+    }
+
+    @Test
     fun aSelectionIsReadInItsFixedOrder() {
         val plan = WidgetLayout.plan(
             listOf(WidgetElement.CHART, WidgetElement.RATE, WidgetElement.PAIR, WidgetElement.CHART),

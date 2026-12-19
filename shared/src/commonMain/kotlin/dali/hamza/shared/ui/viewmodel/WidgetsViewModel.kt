@@ -138,6 +138,9 @@ class WidgetsViewModel(
             // default grid: no config — it mirrors market preferences
             else -> Unit
         }
+        // where the platform has a designer, the market widget is designed
+        // (size, theme, elements) before it is placed
+        if (kind == WidgetKind.MARKET_CARD && bridge.designMarketWidget(base, quote)) return
         bridge.requestPin(kind, base, quote)
     }
 

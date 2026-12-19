@@ -62,6 +62,8 @@ data class WidgetLayoutPlan(
     val valueSp: Int,
     val panelLabelSp: Int,
     val panelValueSp: Int,
+    /** The side of the day change's drawn arrow, in dp — what the row reserved for it. */
+    val arrowDp: Int,
     /** Heights in dp at the current font scale — what the layout reserved. */
     val metaHeightDp: Int,
     val highLowHeightDp: Int,
@@ -157,7 +159,7 @@ object WidgetLayout {
     /** Between a day change and its arrow. */
     const val CHIP_ARROW_GAP_DP = 3
 
-    /** The arrow beside a day change, in em at the text's size. */
+    /** The drawn arrow beside a day change: a square of this many em at the text's size. */
     private const val CHIP_ARROW_EM = 0.6
 
     // Type sizes in sp.
@@ -220,6 +222,32 @@ object WidgetLayout {
         widthDp >= WIDE_MIN_WIDTH_DP && contentHeightDp >= LARGE_MIN_CONTENT_HEIGHT_DP -> WidgetSizeClass.LARGE
         widthDp >= WIDE_MIN_WIDTH_DP -> WidgetSizeClass.WIDE
         else -> WidgetSizeClass.SMALL
+    }
+
+    /**
+     * What a market widget shows when nobody chose: the bigger the cell,
+     * the more it carries. The pair label and the converted amount are
+     * always in.
+     */
+    fun defaultElementsFor(sizeClass: WidgetSizeClass): List<WidgetElement> = when (sizeClass) {
+        WidgetSizeClass.SMALL -> listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.DAY_CHANGE)
+        WidgetSizeClass.WIDE -> listOf(
+            WidgetElement.PAIR,
+            WidgetElement.RATE,
+            WidgetElement.DAY_CHANGE,
+            WidgetElement.CHART,
+            WidgetElement.PERIOD_HIGH_LOW,
+        )
+        WidgetSizeClass.LARGE -> listOf(
+            WidgetElement.PAIR,
+            WidgetElement.RATE,
+            WidgetElement.DAY_CHANGE,
+            WidgetElement.DATE,
+            WidgetElement.INVERSE_RATE,
+            WidgetElement.CHART,
+            WidgetElement.PERIOD_HIGH_LOW,
+            WidgetElement.QUICK_AMOUNTS,
+        )
     }
 
     /** Height of a text line of [sp] at [fontScale]. */
@@ -299,7 +327,8 @@ object WidgetLayout {
 
         val chipText = labels.dayChange ?: WIDEST_CHIP_LABEL
         val dateText = labels.date ?: WIDEST_DATE_LABEL
-        fun chipWidth(): Int = width(chipText, textSp) + CHIP_ARROW_GAP_DP + ceil(CHIP_ARROW_EM * textSp * scale).toInt()
+        fun arrowDp(): Int = ceil(CHIP_ARROW_EM * textSp * scale).toInt()
+        fun chipWidth(): Int = width(chipText, textSp) + CHIP_ARROW_GAP_DP + arrowDp()
 
         // ---- what sits under the amount --------------------------------------
         // on a wide or a large cell the amount, the day change and the date
@@ -443,6 +472,7 @@ object WidgetLayout {
             metaRow = metaRow,
             inverseRateLines = inverseLines,
             highLowRows = highLowRows,
+            arrowDp = arrowDp(),
             rateSp = rateSp,
             pairSp = pairSp,
             amountSp = amountSp,

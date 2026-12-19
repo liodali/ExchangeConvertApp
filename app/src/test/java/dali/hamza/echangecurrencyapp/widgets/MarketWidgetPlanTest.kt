@@ -173,15 +173,15 @@ class MarketWidgetPlanTest {
         val labels = labels(config.copy(amount = null))
 
         assertEquals("1 CZK", labels.amount)
-        assertEquals("four decimals under one", "€0.0411", labels.rate)
+        assertEquals("under one unit, four decimals — a cent cannot carry it", "€0.0411", labels.rate)
     }
 
     @Test
     fun aCustomAmountIsConverted() {
-        val labels = labels(config.copy(amount = 2500.0))
+        val labels = labels(config.copy(amount = 2000.0))
 
-        assertEquals("2,500 CZK", labels.amount)
-        assertEquals("whole from 100", "€103", labels.rate)
+        assertEquals("2,000 CZK", labels.amount)
+        assertEquals("cents even above 100 — only the quick panel goes whole", "€82.14", labels.rate)
     }
 
     @Test

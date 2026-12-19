@@ -202,14 +202,14 @@
     <string name="wg_your_markets">أسواقك</string>
     <string name="wg_new_pair">زوج جديد</string>
     <string name="wg_type">النوع</string>
-    <string name="wg_kind_card">سوق · بطاقة</string>
+    <string name="wg_kind_card">السوق</string>
     <string name="wg_kind_wave">سوق · موجة</string>
     <string name="wg_kind_gold">الذهب</string>
     <string name="wg_kind_gold_desc">سعر الذهب لكل غرام بعملتك.</string>
     <string name="wg_gold_base_fixed">الذهب (ثابت)</string>
     <string name="wg_kind_grid">أسواق · شبكة</string>
     <string name="wg_kind_convert">تحويل سريع</string>
-    <string name="wg_kind_card_desc">زوج واحد على بطاقة مستديرة الحواف. مظهر كلاسيكي.</string>
+    <string name="wg_kind_card_desc">زوج واحد. اختر الحجم والمظهر قبل إضافتها.</string>
     <string name="wg_kind_wave_desc">زوج واحد داخل شكل موجة دائري.</string>
     <string name="wg_kind_grid_desc">حتى ثلاثة أسواق من اختيارك.</string>
     <string name="wg_kind_convert_desc">اكتب مبلغاً وشاهد القيمة المحوّلة.</string>

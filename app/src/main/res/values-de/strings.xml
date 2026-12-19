@@ -1,11 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="market_widget_label">Marktkurs</string>
-    <string name="market_widget_card_label">Marktkurs</string>
     <string name="market_grid_widget_label">Märkte · Raster</string>
     <string name="gold_widget_label">Goldpreis</string>
     <string name="quick_convert_widget_label">Schnellumrechnung</string>
     <string name="market_widget_config_label">Markt wählen</string>
+    <!-- The market widget by size (plans/widgets.md): one entry per size in the launcher's list -->
+    <string name="market_widget_small_label">Markt · Klein</string>
+    <string name="market_widget_medium_label">Markt · Mittel</string>
+    <string name="market_widget_large_label">Markt · Groß</string>
+    <string name="market_widget_small_description">Was 1.000 einer Währung kaufen – und die Tagesänderung.</string>
+    <string name="market_widget_medium_description">Mit Diagramm und dem Tief- und Hochkurs des Zeitraums.</string>
+    <string name="market_widget_large_description">Alles: Diagramm, Tief und Hoch, Schnellbeträge.</string>
+    <!-- The in-app widget designer (Account → Widgets → Add) -->
+    <string name="widget_cfg_size">Größe</string>
+    <string name="widget_cfg_size_small">Klein</string>
+    <string name="widget_cfg_size_medium">Mittel</string>
+    <string name="widget_cfg_size_large">Groß</string>
+    <string name="widget_cfg_add_home">Zum Startbildschirm hinzufügen</string>
+    <string name="widget_cfg_pin_unsupported">Dein Launcher kann Widgets nicht aus einer App heraus hinzufügen. Halte den Startbildschirm gedrückt, öffne Widgets und wähle ein Dinarly-Widget.</string>
+    <string name="widget_cfg_size_fixed_hint">Mittel und Groß sind eigene Widgets in der Widget-Liste deines Launchers.</string>
     <string name="widget_cfg_elements">Elemente</string>
     <string name="widget_cfg_element_rate">Umgerechneter Betrag</string>
     <string name="widget_cfg_element_day_change">Tagesänderung</string>
@@ -13,7 +26,7 @@
     <string name="widget_cfg_element_chart">Diagramm</string>
     <string name="widget_cfg_element_high_low">Hoch / Tief</string>
     <string name="widget_cfg_chart_range">Diagrammzeitraum</string>
-    <string name="widget_cfg_preview_hint">Was bei dieser Widget-Größe Platz findet. Eine größere Zelle zeigt mehr.</string>
+    <string name="widget_cfg_preview_hint">Was diese Größe zeigt. Eine größere zeigt mehr.</string>
     <string name="widget_cfg_not_shown">Wird bei dieser Größe nicht angezeigt: %1$s</string>
     <string name="widget_cfg_element_quick_amounts">Schnellbeträge</string>
     <string name="widget_cfg_theme">Farbschema</string>
@@ -28,7 +41,4 @@
     <string name="widget_cfg_amount_custom">Eigener</string>
     <string name="widget_cfg_amount_hint">Wie viel das Widget umrechnet</string>
     <string name="widget_cfg_element_date">Datum</string>
-    <!-- The cell the sheet's preview is drawn for -->
-    <string name="widget_cfg_size">Vorschaugröße</string>
-    <string name="widget_cfg_size_placed">Wie platziert</string>
 </resources>

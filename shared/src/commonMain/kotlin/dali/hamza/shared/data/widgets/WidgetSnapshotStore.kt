@@ -40,6 +40,20 @@ expect class WidgetSnapshotStore() {
     fun savePendingPairs(pairs: List<Pair<String, String>>)
 
     fun takePendingPairs(): List<Pair<String, String>>?
+
+    /**
+     * Stash a whole design — amount, elements, chart range, theme — chosen
+     * in the app before a pin request, so the widget lands as designed
+     * whether or not the launcher runs the config sheet.
+     * [takePendingConfig] returns and clears it; a design older than
+     * [PENDING_CONFIG_TTL_MS] is dropped (the pin dialog was dismissed).
+     */
+    fun savePendingConfig(config: WidgetConfig)
+
+    fun takePendingConfig(): WidgetConfig?
 }
+
+/** A stashed design outlives a dismissed pin dialog by no longer than this. */
+const val PENDING_CONFIG_TTL_MS: Long = 10L * 60 * 1000
 
 expect fun createWidgetSnapshotStore(): WidgetSnapshotStore

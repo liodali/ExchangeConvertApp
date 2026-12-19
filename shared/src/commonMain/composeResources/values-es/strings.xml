@@ -202,14 +202,14 @@
     <string name="wg_your_markets">TUS MERCADOS</string>
     <string name="wg_new_pair">NUEVO PAR</string>
     <string name="wg_type">TIPO</string>
-    <string name="wg_kind_card">Mercado · Tarjeta</string>
+    <string name="wg_kind_card">Mercado</string>
     <string name="wg_kind_wave">Mercado · Onda</string>
     <string name="wg_kind_gold">Oro</string>
     <string name="wg_kind_gold_desc">Precio del oro por gramo en tu moneda.</string>
     <string name="wg_gold_base_fixed">Oro (fijo)</string>
     <string name="wg_kind_grid">Mercados · Cuadrícula</string>
     <string name="wg_kind_convert">Conversión rápida</string>
-    <string name="wg_kind_card_desc">Un par en una tarjeta redondeada. Estilo clásico.</string>
+    <string name="wg_kind_card_desc">Un par. Elige el tamaño y el tema antes de añadirlo.</string>
     <string name="wg_kind_wave_desc">Un par dentro de una forma circular de onda.</string>
     <string name="wg_kind_grid_desc">Hasta tres mercados de tu selección.</string>
     <string name="wg_kind_convert_desc">Escribe un monto y mira el valor convertido.</string>
