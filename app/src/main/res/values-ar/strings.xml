@@ -2,13 +2,13 @@
 <resources>
     <string name="app_name">دينارلي</string>
     <string name="market_widget_label">سعر السوق</string>
-    <string name="market_widget_card_label">سعر السوق · بطاقة</string>
+    <string name="market_widget_card_label">سعر السوق</string>
     <string name="market_grid_widget_label">الأسواق · شبكة</string>
     <string name="gold_widget_label">سعر الذهب</string>
     <string name="quick_convert_widget_label">تحويل سريع</string>
     <string name="market_widget_config_label">اختر السوق</string>
     <string name="widget_cfg_elements">العناصر</string>
-    <string name="widget_cfg_element_rate">السعر</string>
+    <string name="widget_cfg_element_rate">المبلغ المحوّل</string>
     <string name="widget_cfg_element_day_change">التغير اليومي</string>
     <string name="widget_cfg_element_inverse">السعر المعكوس</string>
     <string name="widget_cfg_element_chart">الرسم البياني</string>
@@ -19,4 +19,17 @@
     <string name="widget_cfg_element_quick_amounts">مبالغ سريعة</string>
     <string name="widget_cfg_theme">المظهر</string>
     <string name="widget_cfg_waiting_data">في انتظار بياناته: %1$s</string>
+    <!-- The widget's own words: the pair, the range's low and high, the refresh button -->
+    <string name="widget_pair_label">%1$s إلى %2$s</string>
+    <string name="widget_low">الأدنى</string>
+    <string name="widget_high">الأعلى</string>
+    <string name="widget_refresh">تحديث</string>
+    <!-- The amount the widget converts -->
+    <string name="widget_cfg_amount">المبلغ</string>
+    <string name="widget_cfg_amount_custom">مخصص</string>
+    <string name="widget_cfg_amount_hint">المبلغ الذي يحوّله التطبيق المصغر</string>
+    <string name="widget_cfg_element_date">التاريخ</string>
+    <!-- The cell the sheet's preview is drawn for -->
+    <string name="widget_cfg_size">حجم المعاينة</string>
+    <string name="widget_cfg_size_placed">كما تم وضعه</string>
 </resources>

@@ -38,3 +38,9 @@ actual fun applyLanguageOverride(tag: String?) {
         },
     )
 }
+
+actual fun currencySymbol(code: String, languageTag: String): String? = runCatching {
+    java.util.Currency.getInstance(code)
+        .getSymbol(java.util.Locale.forLanguageTag(languageTag))
+        ?.takeIf { it.isNotBlank() && it != code }
+}.getOrNull()

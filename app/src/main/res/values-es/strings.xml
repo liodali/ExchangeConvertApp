@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="market_widget_label">Tipo de cambio</string>
-    <string name="market_widget_card_label">Tipo de cambio · Tarjeta</string>
+    <string name="market_widget_card_label">Tipo de cambio</string>
     <string name="market_grid_widget_label">Mercados · Cuadrícula</string>
     <string name="gold_widget_label">Precio del oro</string>
     <string name="quick_convert_widget_label">Conversión rápida</string>
     <string name="market_widget_config_label">Elegir mercado</string>
     <string name="widget_cfg_elements">Elementos</string>
-    <string name="widget_cfg_element_rate">Tipo de cambio</string>
+    <string name="widget_cfg_element_rate">Importe convertido</string>
     <string name="widget_cfg_element_day_change">Cambio diario</string>
     <string name="widget_cfg_element_inverse">Tipo de cambio inverso</string>
     <string name="widget_cfg_element_chart">Gráfico</string>
@@ -18,4 +18,17 @@
     <string name="widget_cfg_element_quick_amounts">Importes rápidos</string>
     <string name="widget_cfg_theme">Tema</string>
     <string name="widget_cfg_waiting_data">A la espera de sus datos: %1$s</string>
+    <!-- The widget's own words: the pair, the range's low and high, the refresh button -->
+    <string name="widget_pair_label">%1$s a %2$s</string>
+    <string name="widget_low">Mín</string>
+    <string name="widget_high">Máx</string>
+    <string name="widget_refresh">Actualizar</string>
+    <!-- The amount the widget converts -->
+    <string name="widget_cfg_amount">Importe</string>
+    <string name="widget_cfg_amount_custom">Personalizado</string>
+    <string name="widget_cfg_amount_hint">Cuánto convierte el widget</string>
+    <string name="widget_cfg_element_date">Fecha</string>
+    <!-- The cell the sheet's preview is drawn for -->
+    <string name="widget_cfg_size">Tamaño de la vista previa</string>
+    <string name="widget_cfg_size_placed">Tal como se coloca</string>
 </resources>

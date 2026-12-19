@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -28,6 +29,27 @@ class WidgetConfigSerializationTest {
         assertEquals(DEFAULT_WIDGET_ELEMENTS, config.elements)
         assertEquals(WidgetChartRange.ONE_MONTH, config.chartRange)
         assertFalse(config.wantsSeries)
+        // no theme and no amount stored: the dark look and the unit rate it always had
+        assertNull(config.theme)
+        assertNull(config.amount)
+        assertEquals(1.0, config.baseAmount)
+    }
+
+    @Test
+    fun amountAndThemeRoundTrip() {
+        val config = WidgetConfig(
+            id = "7",
+            base = "CZK",
+            quote = "EUR",
+            elements = listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.DAY_CHANGE, WidgetElement.DATE),
+            amount = 2500.0,
+            theme = "porcelain",
+        )
+
+        val decoded = json.decodeFromString<WidgetConfig>(json.encodeToString(WidgetConfig.serializer(), config))
+
+        assertEquals(config, decoded)
+        assertEquals(2500.0, decoded.baseAmount)
     }
 
     @Test

@@ -2,6 +2,7 @@ package dali.hamza.shared.platform
 
 import platform.Foundation.NSBundle
 import platform.Foundation.NSLocale
+import platform.Foundation.NSLocaleCurrencySymbol
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
@@ -84,3 +85,10 @@ private fun showRestartConfirmation() {
     )
     root.presentViewController(alert, animated = true, completion = null)
 }
+
+// `-[NSLocale displayNameForKey:value:]` with NSLocaleCurrencySymbol and a
+// currency code is how Foundation spells a currency's sign in one locale
+actual fun currencySymbol(code: String, languageTag: String): String? =
+    NSLocale(localeIdentifier = languageTag)
+        .displayNameForKey(NSLocaleCurrencySymbol, code as Any)
+        ?.takeIf { it.isNotBlank() && it != code }

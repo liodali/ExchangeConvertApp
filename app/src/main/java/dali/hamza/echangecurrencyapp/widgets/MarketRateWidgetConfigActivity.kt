@@ -7,9 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -57,14 +58,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
@@ -72,25 +75,33 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import dali.hamza.echangecurrencyapp.R
+import dali.hamza.shared.common.DateUtils
 import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.data.storage.ISessionStorage
 import dali.hamza.shared.data.widgets.WidgetsRepository
+import dali.hamza.shared.domain.models.AMOUNT_PRESETS
+import dali.hamza.shared.domain.models.DEFAULT_WIDGET_AMOUNT
 import dali.hamza.shared.domain.models.DEFAULT_WIDGET_ELEMENTS
+import dali.hamza.shared.domain.models.MAX_WIDGET_AMOUNT
 import dali.hamza.shared.domain.models.WidgetChartRange
 import dali.hamza.shared.domain.models.WidgetConfig
 import dali.hamza.shared.domain.models.WidgetElement
 import dali.hamza.shared.domain.models.WidgetLayout
 import dali.hamza.shared.domain.models.WidgetLayoutPlan
+import dali.hamza.shared.domain.models.WidgetLabels
 import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSeriesPoint
+import dali.hamza.shared.domain.models.WidgetSizeClass
 import dali.hamza.shared.domain.models.WidgetSnapshot
 import dali.hamza.shared.domain.models.WidgetType
+import dali.hamza.shared.domain.models.formatWidgetCount
+import dali.hamza.shared.domain.models.formatWidgetPercent
+import dali.hamza.shared.platform.currencySymbol
+import dali.hamza.shared.platform.currentLanguageTag
 import dali.hamza.shared.ui.theme.WidgetTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
-import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -213,10 +224,12 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                     suggested = suggestions,
                     elements = if (isSingleMarket) {
                         ElementsSetup(
-                            initialTheme = existing?.theme ?: WidgetTheme.GRAPHITE.stored,
+                            // a widget that stored no theme keeps the dark look; a new one starts light
+                            initialTheme = WidgetTheme.fromStored(existing?.theme).stored,
                             cell = cell,
                             initialElements = existing?.elements ?: DEFAULT_WIDGET_ELEMENTS,
                             initialRange = existing?.chartRange ?: WidgetChartRange.ONE_MONTH,
+                            initialAmount = existing?.baseAmount ?: DEFAULT_WIDGET_AMOUNT,
                         )
                     } else {
                         null
@@ -229,7 +242,7 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                             repository.seriesFor(WidgetConfig(id = "", base = b, quote = q, chartRange = range))
                         }.getOrNull()
                     },
-                    onConfirm = { base, quote, elements, chartRange, theme ->
+                    onConfirm = { base, quote, amount, elements, chartRange, theme ->
                         lifecycleScope.launch {
                             // an existing instance keeps what else it stores
                             val config = (existing ?: WidgetConfig(
@@ -242,6 +255,7 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                                 base = base,
                                 quote = quote,
                                 removed = false,
+                                amount = amount,
                                 elements = elements,
                                 chartRange = chartRange,
                                 theme = theme.stored,
@@ -283,7 +297,7 @@ private fun ConfigScreen(
     elements: ElementsSetup?,
     storedSnapshot: (base: String, quote: String) -> WidgetSnapshot?,
     storedSeries: (base: String, quote: String, range: WidgetChartRange) -> WidgetSeries?,
-    onConfirm: (base: String, quote: String, elements: List<WidgetElement>, chartRange: WidgetChartRange, theme: WidgetTheme) -> Unit,
+    onConfirm: (base: String, quote: String, amount: Double, elements: List<WidgetElement>, chartRange: WidgetChartRange, theme: WidgetTheme) -> Unit,
     onCancel: () -> Unit,
 ) {
     var base by remember { mutableStateOf(initialBase) }
@@ -292,10 +306,28 @@ private fun ConfigScreen(
     var selected by remember { mutableStateOf(elements?.initialElements ?: DEFAULT_WIDGET_ELEMENTS) }
     var chartRange by remember { mutableStateOf(elements?.initialRange ?: WidgetChartRange.ONE_MONTH) }
     var theme by remember { mutableStateOf(WidgetTheme.fromStored(elements?.initialTheme)) }
+    // how much of the base currency the widget converts
+    var amount by remember { mutableStateOf(elements?.initialAmount ?: DEFAULT_WIDGET_AMOUNT) }
+    var customAmount by remember { mutableStateOf(elements != null && elements.initialAmount !in AMOUNT_PRESETS) }
+    var customText by remember { mutableStateOf(formatWidgetCount(elements?.initialAmount ?: DEFAULT_WIDGET_AMOUNT)) }
+    var amountError by remember { mutableStateOf(false) }
+    // the cell the preview is drawn for: null = the one the launcher reports
+    var previewSize by remember { mutableStateOf<DpSize?>(null) }
     // null = pair fields, 0 = picking base, 1 = picking quote
     var pickerOpen by remember { mutableStateOf<Int?>(null) }
     var query by remember { mutableStateOf("") }
     val sheetInteraction = remember { MutableInteractionSource() }
+
+    fun parseAmount(text: String): Double? =
+        text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 && it <= MAX_WIDGET_AMOUNT }
+
+    fun typeCustomAmount(text: String) {
+        customText = text
+        val parsed = parseAmount(text)
+        // the last usable amount stays while the field is incomplete
+        parsed?.let { amount = it }
+        amountError = parsed == null
+    }
 
     // bottom-sheet presentation: scrim tap cancels, sheet swallows taps
     Box(
@@ -386,7 +418,7 @@ private fun ConfigScreen(
                 )
                 Spacer(Modifier.height(12.dp))
             } else {
-                // the pair and the elements scroll together; the actions stay put
+                // the pair and the options scroll together; the actions stay put
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -402,11 +434,11 @@ private fun ConfigScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 suggested.take(8).forEach { (b, q) ->
-                                    val selected = b == base && q == quote
+                                    val chosen = b == base && q == quote
                                     androidx.compose.material3.Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) Color(0x294EDEA3) else Color(0xFF2A2A2A),
-                                        contentColor = if (selected) Color(0xFF4EDEA3) else Color(0xFFE5E2E1),
+                                        color = if (chosen) Color(0x294EDEA3) else Color(0xFF2A2A2A),
+                                        contentColor = if (chosen) Color(0xFF4EDEA3) else Color(0xFFE5E2E1),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable { base = b; quote = q },
@@ -439,9 +471,26 @@ private fun ConfigScreen(
                             onTheme = { theme = it },
                             base = base,
                             quote = quote,
+                            amount = amount,
+                            onAmount = { preset ->
+                                amount = preset
+                                customAmount = false
+                                amountError = false
+                            },
+                            customAmount = customAmount,
+                            onCustomAmount = { open ->
+                                customAmount = open
+                                amountError = false
+                                if (open) customText = formatWidgetCount(amount)
+                            },
+                            customText = customText,
+                            onCustomText = ::typeCustomAmount,
+                            amountError = amountError,
                             storedSnapshot = storedSnapshot,
                             storedSeries = storedSeries,
-                            cell = elements.cell,
+                            cell = previewSize ?: elements.cell,
+                            placedCell = elements.cell,
+                            onCell = { previewSize = it },
                         )
                     }
                 }
@@ -451,8 +500,8 @@ private fun ConfigScreen(
                     Spacer(Modifier.width(12.dp))
                     // a widget of nothing but its pair label is no widget
                     OutlinedButton(
-                        onClick = { onConfirm(base, quote, selected, chartRange, theme) },
-                        enabled = base != quote && selected.any { it != WidgetElement.PAIR },
+                        onClick = { onConfirm(base, quote, amount, selected, chartRange, theme) },
+                        enabled = base != quote && selected.any { it != WidgetElement.PAIR } && !(customAmount && amountError),
                     ) {
                         Text("Add widget", color = Color(0xFF4EDEA3))
                     }
@@ -467,10 +516,12 @@ private fun ConfigScreen(
 private class ElementsSetup(
     /** The cell the launcher reports for the instance; a 2×2 one when it reports none. */
     val cell: DpSize,
-    /** The stored theme name; null keeps the default. */
+    /** The stored theme name; the theme a widget without one keeps. */
     val initialTheme: String,
     val initialElements: List<WidgetElement>,
     val initialRange: WidgetChartRange,
+    /** How much the widget converts today — 1 for one stored before amounts. */
+    val initialAmount: Double,
 )
 
 /** How long the sheet waits for the chart's series before it places the widget. */
@@ -480,6 +531,7 @@ private const val SERIES_TIMEOUT_MS = 8_000L
 private val TOGGLEABLE_ELEMENTS = listOf(
     WidgetElement.RATE,
     WidgetElement.DAY_CHANGE,
+    WidgetElement.DATE,
     WidgetElement.INVERSE_RATE,
     WidgetElement.CHART,
     WidgetElement.QUICK_AMOUNTS,
@@ -515,6 +567,7 @@ private fun elementLabel(element: WidgetElement): String = when (element) {
     WidgetElement.PAIR -> ""
     WidgetElement.RATE -> stringResource(R.string.widget_cfg_element_rate)
     WidgetElement.DAY_CHANGE -> stringResource(R.string.widget_cfg_element_day_change)
+    WidgetElement.DATE -> stringResource(R.string.widget_cfg_element_date)
     WidgetElement.INVERSE_RATE -> stringResource(R.string.widget_cfg_element_inverse)
     WidgetElement.CHART -> stringResource(R.string.widget_cfg_element_chart)
     WidgetElement.PERIOD_HIGH_LOW -> stringResource(R.string.widget_cfg_element_high_low)
@@ -522,11 +575,19 @@ private fun elementLabel(element: WidgetElement): String = when (element) {
 }
 
 /** The numbers the preview draws for a pair: its real ones when it has some, a neutral sample otherwise. */
-private class PreviewData(val snapshot: WidgetSnapshot, val series: WidgetSeries) {
+private class PreviewData(
+    val config: WidgetConfig,
+    val labels: WidgetLabels,
+    val series: WidgetSeries,
+    /** The day of the rate as written ("Dec 17") — today for a pair without a rate yet. */
+    val date: String,
+) {
     /** An element without its data cannot be drawn yet — a day change with no previous close. */
     fun canDraw(element: WidgetElement): Boolean = when (element) {
-        WidgetElement.DAY_CHANGE -> snapshot.dayDeltaPercent != null
-        WidgetElement.INVERSE_RATE -> snapshot.rate > 0.0
+        WidgetElement.DAY_CHANGE -> labels.dayDeltaPercent != null
+        WidgetElement.INVERSE_RATE -> labels.inverse != null
+        WidgetElement.CHART, WidgetElement.PERIOD_HIGH_LOW -> labels.hasSeries
+        WidgetElement.DATE -> date.isNotBlank()
         else -> true
     }
 }
@@ -535,20 +596,25 @@ private fun previewData(
     base: String,
     quote: String,
     chartRange: WidgetChartRange,
+    amount: Double,
     storedSnapshot: (String, String) -> WidgetSnapshot?,
     storedSeries: (String, String, WidgetChartRange) -> WidgetSeries?,
+    languageTag: String,
 ): PreviewData {
+    val config = WidgetConfig(id = "", base = base, quote = quote, chartRange = chartRange, amount = amount)
     val snapshot = storedSnapshot(base, quote)
         ?: WidgetSnapshot(base = base, quote = quote, rate = 1.0834, prevClose = 1.0801, fetchedAt = 0L)
-    val series = storedSeries(base, quote, chartRange) ?: sampleSeries(base, quote, chartRange, snapshot.rate)
-    return PreviewData(snapshot, series)
+    val series = storedSeries(base, quote, chartRange) ?: sampleSeries(base, chartRange, snapshot.rate)
+    val labels = WidgetLabels(config, snapshot, series, currencySymbol(quote, languageTag))
+    val today = DateUtils.toIsoDate(DateUtils.epochDayOf(System.currentTimeMillis()))
+    return PreviewData(config, labels, series, formatWidgetDate(labels.lastDay ?: today, languageTag) ?: "")
 }
 
 /** A line that rises with a dip on the way and ends on the sample rate — a shape, not a promise. */
-private fun sampleSeries(base: String, quote: String, range: WidgetChartRange, last: Double): WidgetSeries =
+private fun sampleSeries(base: String, range: WidgetChartRange, last: Double): WidgetSeries =
     WidgetSeries(
         base = base,
-        quote = quote,
+        quote = "EUR",
         range = range,
         points = List(16) { index ->
             val t = index / 15.0
@@ -558,10 +624,11 @@ private fun sampleSeries(base: String, quote: String, range: WidgetChartRange, l
     )
 
 /**
- * The Elements section: toggle the predefined pieces, pick the chart's
- * range, and see the result. The preview runs the widget's own layout
- * rule at the cell the launcher reports, so it never shows an element
- * the widget then drops — it names the ones that do not fit instead.
+ * The widget's options: how much it converts, which predefined pieces it
+ * shows, the chart's range and the color theme — and the result, drawn at
+ * the cell the launcher reports. The preview runs the widget's own layout
+ * rule, so it never shows an element the widget then drops — it names the
+ * ones that do not fit instead.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -574,19 +641,35 @@ private fun ElementsSection(
     onTheme: (WidgetTheme) -> Unit,
     base: String,
     quote: String,
+    amount: Double,
+    onAmount: (Double) -> Unit,
+    customAmount: Boolean,
+    onCustomAmount: (Boolean) -> Unit,
+    customText: String,
+    onCustomText: (String) -> Unit,
+    amountError: Boolean,
     storedSnapshot: (String, String) -> WidgetSnapshot?,
     storedSeries: (String, String, WidgetChartRange) -> WidgetSeries?,
     cell: DpSize,
+    /** The cell the launcher reports for the instance, for the "as placed" chip. */
+    placedCell: DpSize,
+    onCell: (DpSize?) -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
-    val data = remember(base, quote, chartRange) { previewData(base, quote, chartRange, storedSnapshot, storedSeries) }
-    val plan = remember(selected, data, cell, fontScale, base, quote) {
+    val languageTag = currentLanguageTag()
+    val context = LocalContext.current
+    val words = remember(languageTag, base, quote) { widgetStrings(context, base, quote, languageTag) }
+    val data = remember(base, quote, chartRange, amount, languageTag) {
+        previewData(base, quote, chartRange, amount, storedSnapshot, storedSeries, languageTag)
+    }
+    val plan = remember(selected, data, cell, fontScale, words, languageTag) {
         marketWidgetPlan(
-            config = WidgetConfig(id = "", base = base, quote = quote, elements = selected, chartRange = chartRange),
-            snapshot = data.snapshot,
-            series = data.series,
+            config = data.config.copy(elements = selected),
+            labels = data.labels,
             size = cell,
             fontScale = fontScale,
+            words = words,
+            dateText = data.date,
         )
     }
     val showsChart = WidgetElement.CHART in selected || WidgetElement.PERIOD_HIGH_LOW in selected
@@ -595,6 +678,35 @@ private fun ElementsSection(
     val waiting = selected.filter { !data.canDraw(it) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(stringResource(R.string.widget_cfg_amount))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AMOUNT_PRESETS.forEach { preset ->
+                ElementChip(
+                    label = formatWidgetCount(preset),
+                    selected = !customAmount && amount == preset,
+                    onClick = { onAmount(preset) },
+                )
+            }
+            ElementChip(
+                label = stringResource(R.string.widget_cfg_amount_custom),
+                selected = customAmount,
+                onClick = { onCustomAmount(!customAmount) },
+            )
+        }
+        if (customAmount) {
+            OutlinedTextField(
+                value = customText,
+                onValueChange = onCustomText,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.widget_cfg_amount_hint)) },
+                isError = amountError,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        }
         SectionLabel(stringResource(R.string.widget_cfg_elements))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -618,7 +730,24 @@ private fun ElementsSection(
                 }
             }
         }
-        WidgetPreview(plan = plan, base = base, quote = quote, data = data, theme = selectedTheme, cell = cell)
+        // the cell the preview is drawn for — the launcher's own, or a shape
+        // the user may resize the widget to later
+        SectionLabel(stringResource(R.string.widget_cfg_size))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ElementChip(
+                label = stringResource(R.string.widget_cfg_size_placed),
+                selected = placedCell == cell,
+                onClick = { onCell(null) },
+            )
+            // a preset that is the launcher's own cell would only repeat the first chip
+            PREVIEW_CELLS.filter { it.second != placedCell }.forEach { (label, size) ->
+                ElementChip(label = label, selected = size == cell, onClick = { onCell(size) })
+            }
+        }
+        WidgetPreview(plan = plan, data = data, words = words, theme = selectedTheme, cell = cell)
         Text(
             stringResource(R.string.widget_cfg_preview_hint),
             fontSize = 11.sp,
@@ -700,160 +829,327 @@ private fun ElementChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The preview is drawn at the widget's real size, then scaled to fit the sheet. */
-private const val PREVIEW_MAX_SIDE_DP = 168f
+// ---- the preview: the widget's three layouts, drawn at the cell's real size ----------------------------
+
+/** Launcher cells the preview can be drawn for — "columns × rows" on a typical phone. */
+private val PREVIEW_CELLS: List<Pair<String, DpSize>> = listOf(
+    "2×2" to DpSize(110.dp, 110.dp),
+    "2×3" to DpSize(110.dp, 200.dp),
+    "4×1" to DpSize(250.dp, 82.dp),
+    "4×2" to DpSize(250.dp, 150.dp),
+    "4×3" to DpSize(250.dp, 300.dp),
+    "4×4" to DpSize(250.dp, 400.dp),
+)
+
+private const val PREVIEW_MAX_SIDE_DP = 200f
 private const val PREVIEW_SCALE = 1.3f
+
+/** The widget's real dp and sp, scaled to fit the sheet. */
+private class PreviewScale(val factor: Float) {
+    fun dp(value: Float): Dp = (value * factor).dp
+    fun dp(value: Int): Dp = dp(value.toFloat())
+    fun sp(value: Int): TextUnit = (value * factor).sp
+}
 
 /**
  * The widget as its launcher will draw it, at the cell's real size — the
- * same plan the widget composes from, in the chosen theme.
+ * same plan, labels and renderers the widget composes from, in the chosen
+ * theme. Branch for branch it mirrors `MarketRateWidget`'s layouts.
  */
 @Composable
 private fun WidgetPreview(
     plan: WidgetLayoutPlan,
-    base: String,
-    quote: String,
     data: PreviewData,
+    words: WidgetStrings,
     theme: WidgetTheme,
     cell: DpSize,
 ) {
     val width = cell.width.value
     val height = cell.height.value
-    val scale = min(PREVIEW_MAX_SIDE_DP / max(width, height), PREVIEW_SCALE).coerceAtLeast(0.35f)
-    val accent = theme.accent
-    val compact = width < WidgetLayout.COMPACT_BELOW_WIDTH_DP
-    val gap = (WidgetLayout.GAP_DP * scale).dp
-    val smallText = (9 * scale).sp
-
+    val scale = PreviewScale(min(PREVIEW_MAX_SIDE_DP / max(width, height), PREVIEW_SCALE).coerceAtLeast(0.35f))
     Box(
         modifier = Modifier
-            .size((width * scale).dp, (height * scale).dp)
-            .clip(RoundedCornerShape(24.dp * scale))
+            .size(scale.dp(width), scale.dp(height))
+            .clip(RoundedCornerShape(24.dp * scale.factor))
             .background(theme.surface),
     ) {
-        Column(
+        PreviewBody(
+            plan = plan,
+            data = data,
+            words = words,
+            theme = theme,
+            scale = scale,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    horizontal = (WidgetLayout.PADDING_HORIZONTAL_DP * scale).dp,
-                    vertical = (WidgetLayout.PADDING_VERTICAL_DP * scale).dp,
+                    horizontal = scale.dp(WidgetLayout.PADDING_HORIZONTAL_DP),
+                    vertical = scale.dp(WidgetLayout.PADDING_VERTICAL_DP),
                 ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                "$base/$quote",
-                fontSize = ((if (compact) 9 else 11) * scale).sp,
-                fontWeight = FontWeight.Bold,
-                color = theme.textSecondary,
-                maxLines = 1,
-            )
-            Text(
-                formatRate(data.snapshot.rate),
-                fontSize = ((if (compact || plan.compactRate) 17 else 24) * scale).sp,
-                fontWeight = FontWeight.Bold,
-                color = theme.textPrimary,
-                maxLines = 1,
-            )
-            val visible = plan.visible
-            val rate = data.snapshot.rate
-            if (WidgetElement.DAY_CHANGE in visible) {
-                data.snapshot.dayDeltaPercent?.let { PreviewDeltaChip(it, accent, scale) }
+        )
+    }
+}
+
+@Composable
+private fun PreviewBody(
+    plan: WidgetLayoutPlan,
+    data: PreviewData,
+    words: WidgetStrings,
+    theme: WidgetTheme,
+    scale: PreviewScale,
+    modifier: Modifier,
+) {
+    when (plan.sizeClass) {
+        WidgetSizeClass.SMALL -> Column(modifier) {
+            PreviewTexts(plan, data, words, theme, scale)
+            PreviewUnderTheTexts(plan, data, words, theme, scale)
+        }
+        WidgetSizeClass.WIDE -> when {
+            plan.chartBesideTexts -> Row(modifier) {
+                PreviewTexts(plan, data, words, theme, scale, Modifier.weight(1f))
+                Spacer(Modifier.width(scale.dp(WidgetLayout.COLUMN_GAP_DP)))
+                Column(Modifier.width(scale.dp(plan.chartWidthDp))) {
+                    PreviewUnderTheTexts(plan, data, words, theme, scale)
+                }
             }
-            if (WidgetElement.INVERSE_RATE in visible && rate > 0.0) {
-                Text(
-                    inverseRateLabel(base, quote, rate),
-                    fontSize = smallText,
-                    fontWeight = FontWeight.Bold,
-                    color = theme.textSecondary,
-                    maxLines = plan.inverseRateLines,
-                    modifier = Modifier.padding(top = gap),
-                )
+            plan.panelBesideTexts -> Column(modifier) {
+                Row(Modifier.fillMaxWidth()) {
+                    PreviewTexts(plan, data, words, theme, scale, Modifier.weight(1f))
+                    Spacer(Modifier.width(scale.dp(WidgetLayout.COLUMN_GAP_DP)))
+                    PreviewPanel(plan, data, theme, scale, beside = true)
+                }
+                PreviewLowHigh(plan, data, words, theme, scale)
             }
-            if (plan.hasChart) {
-                SparklinePreview(
-                    values = data.series.points.map { it.rate },
-                    color = if (data.series.isRising) theme.accent else theme.negative,
-                    modifier = Modifier
-                        .padding(top = gap)
-                        .width((chartWidthDp(width.roundToInt()) * scale).dp)
-                        .height((plan.chartHeightDp * scale).dp),
-                )
+            else -> Column(modifier) {
+                PreviewTexts(plan, data, words, theme, scale)
+                PreviewLowHigh(plan, data, words, theme, scale)
             }
-            if (WidgetElement.PERIOD_HIGH_LOW in visible) {
-                highLowLabels(data.series)?.let { (high, low) ->
-                    val annotated = Modifier.padding(top = gap)
-                    if (plan.highLowStacked) {
-                        Column(modifier = annotated, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(high, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
-                            Text(low, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
-                        }
-                    } else {
-                        Row(modifier = annotated, verticalAlignment = Alignment.CenterVertically) {
-                            Text(high, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
-                            Spacer(Modifier.width((WidgetLayout.HIGH_LOW_GAP_DP * scale).dp))
-                            Text(low, fontSize = smallText, fontWeight = FontWeight.Bold, color = theme.textSecondary, maxLines = 1)
-                        }
-                    }
+        }
+        WidgetSizeClass.LARGE -> Column(modifier) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PreviewText(words.pair, theme.textSecondary, plan.pairSp, bold = false, scale = scale, modifier = Modifier.weight(1f))
+                PreviewRefresh(theme, scale)
+            }
+            PreviewRate(plan, data, theme, scale)
+            PreviewMetaLine(plan, data, theme, scale)
+            PreviewInverse(plan, data, theme, scale)
+            PreviewUnderTheTexts(plan, data, words, theme, scale)
+            if (WidgetElement.QUICK_AMOUNTS in plan.visible) {
+                Spacer(Modifier.height(scale.dp(WidgetLayout.GAP_DP)))
+                PreviewPanel(plan, data, theme, scale, beside = false)
+            }
+        }
+    }
+}
+
+/** The pair label, the converted amount and what belongs under it. */
+@Composable
+private fun PreviewTexts(plan: WidgetLayoutPlan, data: PreviewData, words: WidgetStrings, theme: WidgetTheme, scale: PreviewScale, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        if (WidgetElement.PAIR in plan.visible) {
+            PreviewText(words.pair, theme.textSecondary, plan.pairSp, bold = false, scale = scale)
+        }
+        PreviewRate(plan, data, theme, scale)
+        if (plan.metaRow) PreviewMetaLine(plan, data, theme, scale) else PreviewStackedMeta(plan, data, theme, scale)
+        PreviewInverse(plan, data, theme, scale)
+    }
+}
+
+/** The chart with the low and the high under it — or, without a chart, the low and the high alone. */
+@Composable
+private fun PreviewUnderTheTexts(plan: WidgetLayoutPlan, data: PreviewData, words: WidgetStrings, theme: WidgetTheme, scale: PreviewScale) {
+    if (plan.hasChart) {
+        Spacer(Modifier.height(scale.dp(WidgetLayout.GAP_DP)))
+        PreviewChart(plan, data, theme, scale)
+    }
+    PreviewLowHigh(plan, data, words, theme, scale)
+}
+
+@Composable
+private fun PreviewText(text: String, color: Color, sp: Int, bold: Boolean, scale: PreviewScale, maxLines: Int = 1, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = color,
+        fontSize = scale.sp(sp),
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun PreviewRate(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    PreviewText(data.labels.rate, theme.textPrimary, plan.rateSp, bold = true, scale = scale)
+}
+
+@Composable
+private fun PreviewAmount(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale, modifier: Modifier = Modifier) {
+    PreviewText(data.labels.amount, theme.textSecondary, plan.amountSp, bold = false, scale = scale, modifier = modifier)
+}
+
+/** "0.10% ↑" — the change without its sign; the arrow carries it. */
+@Composable
+private fun PreviewDayChange(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    val delta = data.labels.dayDeltaPercent ?: return
+    val rising = delta >= 0
+    val color = if (rising) theme.accent else theme.negative
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PreviewText(formatWidgetPercent(delta) + "%", color, plan.textSp, bold = true, scale = scale)
+        Spacer(Modifier.width(scale.dp(WidgetLayout.CHIP_ARROW_GAP_DP)))
+        PreviewText(if (rising) "↑" else "↓", color, plan.textSp, bold = false, scale = scale)
+    }
+}
+
+@Composable
+private fun PreviewDate(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    PreviewText(data.date, theme.textMuted, plan.dateSp, bold = false, scale = scale)
+}
+
+@Composable
+private fun PreviewInverse(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    if (WidgetElement.INVERSE_RATE !in plan.visible) return
+    PreviewText(
+        data.labels.inverse.orEmpty(),
+        theme.textSecondary,
+        plan.smallSp,
+        bold = false,
+        scale = scale,
+        maxLines = plan.inverseRateLines,
+        modifier = Modifier.padding(top = scale.dp(WidgetLayout.GAP_DP)),
+    )
+}
+
+/** One line: the amount, the day change, the date. */
+@Composable
+private fun PreviewMetaLine(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PreviewAmount(plan, data, theme, scale)
+        if (WidgetElement.DAY_CHANGE in plan.visible) {
+            Spacer(Modifier.width(scale.dp(WidgetLayout.META_GAP_DP)))
+            PreviewDayChange(plan, data, theme, scale)
+        }
+        if (WidgetElement.DATE in plan.visible && data.date.isNotBlank()) {
+            Spacer(Modifier.width(scale.dp(WidgetLayout.META_GAP_DP)))
+            PreviewDate(plan, data, theme, scale)
+        }
+    }
+}
+
+/** Stacked: the amount, then the day change and the date on their own lines. */
+@Composable
+private fun PreviewStackedMeta(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    Column {
+        PreviewAmount(plan, data, theme, scale)
+        // on the small card the lines under the amount get air above them
+        val air = if (plan.sizeClass == WidgetSizeClass.SMALL) WidgetLayout.GAP_DP else 0
+        if (WidgetElement.DAY_CHANGE in plan.visible) {
+            Spacer(Modifier.height(scale.dp(air)))
+            PreviewDayChange(plan, data, theme, scale)
+        }
+        if (WidgetElement.DATE in plan.visible && data.date.isNotBlank()) {
+            Spacer(Modifier.height(scale.dp(WidgetLayout.GAP_DP)))
+            PreviewDate(plan, data, theme, scale)
+        }
+    }
+}
+
+/**
+ * The range's low and high. Two label-over-value columns when they fit
+ * side by side; on a narrow widget "Low …… €40.85" rows instead.
+ */
+@Composable
+private fun PreviewLowHigh(plan: WidgetLayoutPlan, data: PreviewData, words: WidgetStrings, theme: WidgetTheme, scale: PreviewScale) {
+    if (WidgetElement.PERIOD_HIGH_LOW !in plan.visible) return
+    val low = data.labels.low ?: return
+    val high = data.labels.high ?: return
+    Column {
+        Spacer(Modifier.height(scale.dp(WidgetLayout.GAP_DP)))
+        if (plan.highLowRows) {
+            PreviewLowHighRow(words.low, low, theme, plan, scale)
+            PreviewLowHighRow(words.high, high, theme, plan, scale)
+        } else {
+            Row(Modifier.fillMaxWidth()) {
+                Column {
+                    PreviewText(words.low, theme.textMuted, plan.smallSp, bold = false, scale = scale)
+                    PreviewText(low, theme.textPrimary, plan.valueSp, bold = true, scale = scale)
+                }
+                Spacer(Modifier.width(scale.dp(WidgetLayout.HIGH_LOW_GAP_DP)))
+                Column {
+                    PreviewText(words.high, theme.textMuted, plan.smallSp, bold = false, scale = scale)
+                    PreviewText(high, theme.textPrimary, plan.valueSp, bold = true, scale = scale)
                 }
             }
         }
     }
 }
 
-/** The preview's day-change chip, the widget's recipe in scaled units. */
 @Composable
-private fun PreviewDeltaChip(delta: Double, accent: Color, scale: Float) {
-    val positive = delta >= 0
-    val color = if (positive) accent else Color(0xFFFFB4AB)
-    Text(
-        "${if (positive) "▲ +" else "▼ -"}%.2f%%".format(Locale.US, abs(delta)),
-        fontSize = (10 * scale).sp,
-        fontWeight = FontWeight.Bold,
-        color = color,
-        maxLines = 1,
-        modifier = Modifier
-            .padding(horizontal = 8.dp * scale, vertical = 2.dp * scale)
-            .background(color.copy(alpha = 0.2f), RoundedCornerShape(10.dp * scale)),
+private fun PreviewLowHighRow(label: String, value: String, theme: WidgetTheme, plan: WidgetLayoutPlan, scale: PreviewScale) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PreviewText(label, theme.textMuted, plan.smallSp, bold = false, scale = scale, modifier = Modifier.weight(1f))
+        PreviewText(value, theme.textPrimary, plan.valueSp, bold = true, scale = scale)
+    }
+}
+
+/** The chart, from the widget's own renderer at the preview's pixel size. */
+@Composable
+private fun PreviewChart(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale) {
+    val density = LocalDensity.current
+    val width = scale.dp(plan.chartWidthDp)
+    val height = scale.dp(plan.chartHeightDp)
+    val rising = data.series.isRising
+    val bitmap = remember(data.series, width, height, theme, rising, density) {
+        SparklineRenderer.render(
+            values = data.series.points.map { it.rate },
+            widthPx = (width.value * density.density).roundToInt().coerceAtLeast(2),
+            heightPx = (height.value * density.density).roundToInt().coerceAtLeast(2),
+            lineArgb = (if (rising) theme.accent else theme.negative).toArgb(),
+            fillArgb = (if (rising) theme.chartFill else theme.negative.copy(alpha = theme.chartFill.alpha)).toArgb(),
+            density = density.density,
+        )
+    }
+    Image(
+        bitmap = bitmap.asImageBitmap(),
+        contentDescription = null,
+        modifier = Modifier.size(width, height),
+        contentScale = ContentScale.FillBounds,
     )
 }
 
-/** The chart's preview — [SparklineRenderer]'s drawing, in the sheet. */
+/** The refresh disc, from the widget's own renderer. */
 @Composable
-private fun SparklinePreview(values: List<Double>, color: Color, modifier: Modifier) {
-    Canvas(modifier = modifier) {
-        if (values.size < 2) return@Canvas
-        val low = values.minOrNull() ?: return@Canvas
-        val high = values.maxOrNull() ?: return@Canvas
-        val span = high - low
-        val inset = 2.dp.toPx()
-        fun x(index: Int): Float = inset + (size.width - 2 * inset) * index / (values.size - 1)
-        fun y(value: Double): Float =
-            if (span <= 0.0) {
-                size.height / 2f
-            } else {
-                inset + (size.height - 2 * inset) * (1 - (value - low) / span).toFloat()
-            }
-        val line = Path().apply {
-            moveTo(x(0), y(values.first()))
-            for (index in 1 until values.size) lineTo(x(index), y(values[index]))
-        }
-        val fill = Path().apply {
-            addPath(line)
-            lineTo(x(values.lastIndex), size.height)
-            lineTo(x(0), size.height)
-            close()
-        }
-        drawPath(
-            fill,
-            brush = Brush.verticalGradient(
-                colors = listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0f)),
-                startY = 0f,
-                endY = size.height,
-            ),
+private fun PreviewRefresh(theme: WidgetTheme, scale: PreviewScale) {
+    val density = LocalDensity.current
+    val side = scale.dp(WidgetLayout.REFRESH_BUTTON_DP)
+    val bitmap = remember(theme, side, density) {
+        RefreshIconRenderer.render(
+            sizePx = (side.value * density.density).roundToInt().coerceAtLeast(2),
+            discArgb = theme.control.toArgb(),
+            iconArgb = theme.textPrimary.toArgb(),
+            density = density.density,
         )
-        drawPath(line, color, style = Stroke(width = 1.75.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, radius = 2.6.dp.toPx(), center = Offset(x(values.lastIndex), y(values.last())))
+    }
+    Image(bitmap = bitmap.asImageBitmap(), contentDescription = null, modifier = Modifier.size(side, side))
+}
+
+/** The quick amounts panel: four presets with each converted at the current rate. */
+@Composable
+private fun PreviewPanel(plan: WidgetLayoutPlan, data: PreviewData, theme: WidgetTheme, scale: PreviewScale, beside: Boolean) {
+    val padding = if (beside) WidgetLayout.PANEL_COMPACT_PADDING_DP else WidgetLayout.PANEL_PADDING_DP
+    val gap = if (beside) WidgetLayout.PANEL_COMPACT_GAP_DP else WidgetLayout.PANEL_GAP_DP
+    Column(
+        modifier = (if (beside) Modifier.width(scale.dp(WidgetLayout.PANEL_WIDTH_DP)) else Modifier.fillMaxWidth())
+            .clip(RoundedCornerShape(scale.dp(WidgetLayout.PANEL_CORNER_DP)))
+            .background(theme.panel)
+            .padding(horizontal = scale.dp(WidgetLayout.PANEL_PADDING_DP), vertical = scale.dp(padding)),
+    ) {
+        data.labels.quickRows.forEachIndexed { index, (preset, value) ->
+            if (index > 0) Spacer(Modifier.height(scale.dp(gap)))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PreviewText(preset, theme.textSecondary, plan.panelLabelSp, bold = false, scale = scale, modifier = Modifier.weight(1f))
+                PreviewText(value, theme.textPrimary, plan.panelValueSp, bold = true, scale = scale)
+            }
+        }
     }
 }
 

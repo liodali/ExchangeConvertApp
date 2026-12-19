@@ -3,8 +3,11 @@ package dali.hamza.echangecurrencyapp.widgets
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
+import android.os.Build
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,37 +43,51 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import dali.hamza.echangecurrencyapp.R
+import dali.hamza.echangecurrencyapp.ui.MainActivity
+import dali.hamza.shared.common.DateUtils
 import dali.hamza.shared.data.widgets.WidgetsRepository
+import dali.hamza.shared.domain.models.DEFAULT_WIDGET_AMOUNT
+import dali.hamza.shared.domain.models.DEFAULT_WIDGET_THEME
 import dali.hamza.shared.domain.models.WidgetConfig
 import dali.hamza.shared.domain.models.WidgetElement
 import dali.hamza.shared.domain.models.WidgetLayout
+import dali.hamza.shared.domain.models.WidgetLayoutLabels
 import dali.hamza.shared.domain.models.WidgetLayoutPlan
-import dali.hamza.shared.domain.models.WidgetSeries
+import dali.hamza.shared.domain.models.WidgetLabels
 import dali.hamza.shared.domain.models.WidgetSizeClass
-import dali.hamza.shared.domain.models.WidgetSnapshot
-import dali.hamza.shared.ui.theme.WidgetTheme
+import dali.hamza.shared.domain.models.formatUnitRate
+import dali.hamza.shared.domain.models.formatWidgetPercent
+import dali.hamza.shared.platform.currencySymbol
+import dali.hamza.shared.platform.currentLanguageTag
 import dali.hamza.shared.ui.DeepLinkNav
-import dali.hamza.echangecurrencyapp.ui.MainActivity
+import dali.hamza.shared.ui.theme.WidgetTheme
 import org.koin.mp.KoinPlatform
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The single configurable market widget — one widget, three layouts.
+ * The single configurable market widget — a small converter with the
+ * market's chart. The big number is what [WidgetConfig.baseAmount] of the
+ * base currency buys ("€41.07" for "1,000 CZK"), under it the day change,
+ * then the additions the user switched on.
  *
- * **Small** (the 2×2 card): pair, rate and the day-change chip, with the
- * optional additions stacking below. **Wide** (4×2): texts left, the quick
- * amounts panel right, the sparkline below, plus a refresh button.
- * **Large** (4×3 and taller): everything stacked with a tall chart and the
- * high / low row. The launcher reports the cell and the composition
- * re-lays out.
+ * **Small** (a 2-column cell): everything stacks, the chart taking the
+ * height that is left. **Wide** (4 columns, under three rows): the chart
+ * stands beside the texts — or the quick amounts panel when there is no
+ * chart. **Large** (4 columns, 3 rows and more): everything stacks under a
+ * header with a refresh button. The launcher reports the cell and the
+ * composition re-lays out.
  *
  * Which elements show is the user's choice ([WidgetConfig.elements]); the
  * color scheme is [WidgetConfig.theme]. Tap opens the app on the pair.
@@ -95,6 +112,8 @@ class MarketRateCardWidget : GlanceAppWidget() {
                         id = appWidgetId.toString(),
                         base = pending.first,
                         quote = pending.second,
+                        amount = DEFAULT_WIDGET_AMOUNT,
+                        theme = DEFAULT_WIDGET_THEME,
                     ),
                 )
                 WidgetRefreshScheduler.refreshNow(context)
@@ -111,14 +130,26 @@ class MarketRateCardWidget : GlanceAppWidget() {
 /** A chart's bitmap and the box it is drawn in. */
 private data class ChartArt(val bitmap: Bitmap, val widthDp: Int, val heightDp: Int)
 
+/** The widget's words in the language the app is showing. */
+internal class WidgetStrings(val pair: String, val low: String, val high: String, val refresh: String) {
+    companion object {
+        /** For a render that has no context to ask (the plain layout rule). */
+        val PLAIN = WidgetStrings(pair = "", low = "Low", high = "High", refresh = "Refresh")
+    }
+}
+
 /** What one render read from the store: the config, its data, its theme, and what fits. */
 private class MarketRender(
     val config: WidgetConfig?,
-    val snapshot: WidgetSnapshot?,
-    val series: WidgetSeries?,
+    /** The widget's numbers; null before the first snapshot lands. */
+    val labels: WidgetLabels?,
     val theme: WidgetTheme,
     val plan: WidgetLayoutPlan?,
+    val words: WidgetStrings,
+    /** The day of the rate, as it is written ("Dec 17"); null without one. */
+    val date: String?,
     val chart: ChartArt?,
+    val refreshIcon: Bitmap?,
 )
 
 /**
@@ -151,61 +182,89 @@ private fun readMarketWidget(
     appWidgetId: Int,
     size: DpSize,
     fontScale: Float,
+    languageTag: String,
 ): MarketRender {
     val config = repository?.configs()?.firstOrNull { it.id == appWidgetId.toString() }
-    val snapshot = config?.let { c -> repository.snapshotFor(c) }
-    val series = config?.let { c -> repository.seriesFor(c) }
     val theme = WidgetTheme.fromStored(config?.theme)
-    if (config == null || config.removed || snapshot == null) {
-        return MarketRender(config, snapshot, series, theme, plan = null, chart = null)
+    if (repository == null || config == null || config.removed) {
+        return MarketRender(config, null, theme, null, WidgetStrings.PLAIN, null, null, null)
     }
-    val plan = marketWidgetPlan(config, snapshot, series, size, fontScale)
-    val chart = if (plan.hasChart && series != null && series.points.size >= 2) {
-        val density = context.resources.displayMetrics.density
-        val width = size.width.value.roundToInt().coerceAtLeast(1)
-        val chartWidth = chartWidthDp(width)
-        ChartArt(
-            bitmap = SparklineRenderer.render(
-                values = series.points.map { it.rate },
-                widthPx = (chartWidth * density).roundToInt().coerceAtLeast(2),
-                heightPx = (plan.chartHeightDp * density).roundToInt().coerceAtLeast(2),
-                // the line wears the theme accent when it rises over the
-                // range, the negative tint when it falls
-                lineArgb = (if (series.isRising) theme.accent else theme.negative).toArgb(),
-                fillArgb = theme.chartFill.toArgb(),
-                density = density,
-            ),
-            widthDp = chartWidth,
-            heightDp = plan.chartHeightDp,
+    val words = widgetStrings(context, config.base, config.quote, languageTag)
+    val snapshot = repository.snapshotFor(config)
+    if (snapshot == null) {
+        return MarketRender(config, null, theme, null, words, null, null, null)
+    }
+    val series = repository.seriesFor(config)
+    val labels = WidgetLabels(config, snapshot, series, currencySymbol(config.quote, languageTag))
+    val date = formatWidgetDate(labels.lastDay, languageTag)
+    val plan = marketWidgetPlan(config, labels, size, fontScale, words, date)
+    val density = context.resources.displayMetrics.density
+    // the line wears the theme accent when it rises over the range, the negative tint when it falls
+    val rising = series?.isRising ?: true
+    val line = (if (rising) theme.accent else theme.negative).toArgb()
+    val fill = (if (rising) theme.chartFill else theme.negative.copy(alpha = theme.chartFill.alpha)).toArgb()
+    val chart = series
+        ?.takeIf { plan.hasChart && it.points.size >= 2 }
+        ?.let { s ->
+            ChartArt(
+                bitmap = SparklineRenderer.render(
+                    values = s.points.map { it.rate },
+                    widthPx = (plan.chartWidthDp * density).roundToInt().coerceAtLeast(2),
+                    heightPx = (plan.chartHeightDp * density).roundToInt().coerceAtLeast(2),
+                    lineArgb = line,
+                    fillArgb = fill,
+                    density = density,
+                ),
+                widthDp = plan.chartWidthDp,
+                heightDp = plan.chartHeightDp,
+            )
+        }
+    val refreshIcon = if (plan.showsRefresh) {
+        RefreshIconRenderer.render(
+            sizePx = (WidgetLayout.REFRESH_BUTTON_DP * density).roundToInt().coerceAtLeast(2),
+            discArgb = theme.control.toArgb(),
+            iconArgb = theme.textPrimary.toArgb(),
+            density = density,
         )
     } else {
         null
     }
-    return MarketRender(config, snapshot, series, theme, plan, chart)
+    return MarketRender(
+        config,
+        labels,
+        theme,
+        plan,
+        words,
+        date,
+        chart,
+        refreshIcon,
+    )
 }
 
 /**
  * What [config] can draw right now at [size]. An element without its data
- * — no series for the chart or the high/low, no previous close for the
- * chip — gives its place back to the others, and the quick amounts panel
- * needs a wide cell. Pure: the config sheet's preview runs this same
- * function, so it never shows what the widget then drops.
+ * — no series for the chart or the low / high, no previous close for the
+ * day change — gives its place back to the others. Pure: the config
+ * sheet's preview runs this same function, so it never shows what the
+ * widget then drops.
+ *
+ * @param dateText the day of the rate as it will be written, or null.
  */
 internal fun marketWidgetPlan(
     config: WidgetConfig,
-    snapshot: WidgetSnapshot,
-    series: WidgetSeries?,
+    labels: WidgetLabels,
     size: DpSize,
     fontScale: Float,
+    words: WidgetStrings = WidgetStrings.PLAIN,
+    dateText: String? = null,
 ): WidgetLayoutPlan {
     val width = size.width.value.roundToInt().coerceAtLeast(1)
     val height = size.height.value.roundToInt().coerceAtLeast(1)
     val drawable = config.effectiveElements.filter { element ->
         when (element) {
-            WidgetElement.CHART, WidgetElement.PERIOD_HIGH_LOW -> (series?.points?.size ?: 0) >= 2
-            WidgetElement.DAY_CHANGE -> snapshot.dayDeltaPercent != null
-            WidgetElement.INVERSE_RATE -> snapshot.rate > 0.0
-            WidgetElement.QUICK_AMOUNTS -> width >= WidgetLayout.WIDE_MIN_WIDTH_DP
+            WidgetElement.CHART, WidgetElement.PERIOD_HIGH_LOW -> labels.hasSeries
+            WidgetElement.DAY_CHANGE -> labels.dayDeltaPercent != null
+            WidgetElement.INVERSE_RATE -> labels.inverse != null
             else -> true
         }
     }
@@ -213,26 +272,60 @@ internal fun marketWidgetPlan(
         elements = drawable,
         widthDp = width,
         contentHeightDp = height - 2 * WidgetLayout.PADDING_VERTICAL_DP,
+        labels = WidgetLayoutLabels(
+            rate = labels.rate,
+            amount = labels.amount,
+            dayChange = labels.dayDeltaPercent?.let(::formatWidgetPercent),
+            date = dateText,
+            inverse = labels.inverse,
+            low = labels.low,
+            high = labels.high,
+            lowLabel = words.low,
+            highLabel = words.high,
+        ),
         fontScale = fontScale,
-        rateLabel = formatRate(snapshot.rate),
-        inverseLabel = if (snapshot.rate > 0.0) inverseRateLabel(config.base, config.quote, snapshot.rate) else null,
-        highLowLabels = highLowLabels(series),
     )
 }
 
-/** Width of the chart's drawing: the content width; in a wide cell it shares the row with nothing. */
-internal fun chartWidthDp(widthDp: Int): Int =
-    (widthDp - 2 * WidgetLayout.PADDING_HORIZONTAL_DP).coerceAtLeast(1)
+/**
+ * The widget's words in the language the app is showing. The app's own
+ * language override lives below the system's configuration on Android 12
+ * and older, so the strings are resolved for that language explicitly —
+ * on every version the widget then reads like the app.
+ */
+internal fun widgetStrings(context: Context, base: String, quote: String, languageTag: String): WidgetStrings {
+    val resources = localizedResources(context, languageTag)
+    return WidgetStrings(
+        pair = resources.getString(R.string.widget_pair_label, base, quote),
+        low = resources.getString(R.string.widget_low),
+        high = resources.getString(R.string.widget_high),
+        refresh = resources.getString(R.string.widget_refresh),
+    )
+}
 
-/** "1 USD = 0.9234 EUR" — the pair the other way round ([base] over [quote]). */
-internal fun inverseRateLabel(base: String, quote: String, rate: Double): String =
-    "1 $quote = ${formatRate(1.0 / rate)} $base"
+private var cachedLanguageTag: String? = null
+private var cachedResources: Resources? = null
 
-/** "H 1.1042" / "L 1.0871" for a series that has points. */
-internal fun highLowLabels(series: WidgetSeries?): Pair<String, String>? {
-    val high = series?.high ?: return null
-    val low = series.low ?: return null
-    return "H ${formatRate(high)}" to "L ${formatRate(low)}"
+private fun localizedResources(context: Context, languageTag: String): Resources {
+    cachedResources?.let { if (cachedLanguageTag == languageTag) return it }
+    // from the application, so the cache never holds on to a screen
+    val app = context.applicationContext
+    val override = Configuration(app.resources.configuration).apply {
+        setLocale(Locale.forLanguageTag(languageTag))
+    }
+    val resources = app.createConfigurationContext(override).resources
+    cachedLanguageTag = languageTag
+    cachedResources = resources
+    return resources
+}
+
+/** "Dec 17" — the day of a rate, in the app's language. */
+internal fun formatWidgetDate(isoDay: String?, languageTag: String): String? {
+    val epochDay = isoDay?.let { DateUtils.epochDayOf(it) } ?: return null
+    val format = SimpleDateFormat("MMM d", Locale.forLanguageTag(languageTag))
+    // the ISO day is a civil date: read it at noon UTC wherever the phone is
+    format.timeZone = TimeZone.getTimeZone("UTC")
+    return format.format(Date(epochDay * 86_400_000L + 43_200_000L))
 }
 
 /**
@@ -254,23 +347,32 @@ fun smallestWidgetSize(options: Bundle): DpSize {
     }
 }
 
+/**
+ * The platform's own widget corner radius where it has one (Android 12+),
+ * so the card's corners meet the launcher's mask exactly — a radius of our
+ * own would either be cut by that mask or leave gaps inside it. Rounded
+ * corners are an outline clip, which only the launcher's hardware
+ * rendering shows; before Android 12 the fallback is for a launcher that
+ * rounds widgets itself.
+ */
+private fun platformCornerRadius(inner: Boolean): GlanceModifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        return GlanceModifier.cornerRadius(if (inner) WidgetLayout.PANEL_CORNER_DP.dp else 24.dp)
+    }
+    return GlanceModifier.cornerRadius(
+        if (inner) android.R.dimen.system_app_widget_inner_radius else android.R.dimen.system_app_widget_background_radius,
+    )
+}
+
 /** Widget tap → the app's HISTORY page for this pair. */
 internal fun pairHistoryIntent(context: Context, base: String, quote: String): Intent =
-    Intent(context, dali.hamza.echangecurrencyapp.ui.MainActivity::class.java)
+    Intent(context, MainActivity::class.java)
         .putExtra(DeepLinkNav.EXTRA_ROUTE, "history")
         .putExtra(DeepLinkNav.EXTRA_PAIR_BASE, base)
         .putExtra(DeepLinkNav.EXTRA_PAIR_QUOTE, quote)
 
-/** Rates keep tabular digits and the design's precision ladder. */
-internal fun formatRate(rate: Double): String {
-    val pattern = when {
-        rate >= 100.0 -> "%.2f"
-        rate >= 1.0 -> "%.4f"
-        rate >= 0.01 -> "%.5f"
-        else -> "%.7f"
-    }
-    return pattern.format(Locale.US, rate)
-}
+/** Rates keep the design's precision ladder (shared with the other widgets). */
+internal fun formatRate(rate: Double): String = formatUnitRate(rate)
 
 @Composable
 private fun MarketRateContent(repository: WidgetsRepository?, appWidgetId: Int) {
@@ -281,22 +383,12 @@ private fun MarketRateContent(repository: WidgetsRepository?, appWidgetId: Int) 
     val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: WidgetLayout.SMALL_CELL_DP
     val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: WidgetLayout.SMALL_CELL_DP
     val fontScale = context.resources.configuration.fontScale
-    val render = remember(revision, widthDp, heightDp, fontScale) {
-        readMarketWidget(context, repository, appWidgetId, DpSize(widthDp.dp, heightDp.dp), fontScale)
+    val languageTag = currentLanguageTag()
+    val render = remember(revision, widthDp, heightDp, fontScale, languageTag) {
+        readMarketWidget(context, repository, appWidgetId, DpSize(widthDp.dp, heightDp.dp), fontScale, languageTag)
     }
     val theme = render.theme
     val config = render.config
-    val snapshot = render.snapshot
-    val series = render.series
-    val plan = render.plan
-    val visible = plan?.visible.orEmpty()
-    val sizeClass = plan?.sizeClass ?: WidgetSizeClass.SMALL
-    val wide = sizeClass != WidgetSizeClass.SMALL
-    val compact = widthDp < WidgetLayout.COMPACT_BELOW_WIDTH_DP
-    val pairSize = if (compact) 9.sp else 11.sp
-    // the rate drops to the smaller type wherever the big one would not fit
-    // on one line
-    val rateSize = if (compact || plan?.compactRate == true) 17.sp else 24.sp
 
     val action = if (config != null) {
         actionStartActivity(pairHistoryIntent(context, config.base, config.quote))
@@ -310,7 +402,7 @@ private fun MarketRateContent(repository: WidgetsRepository?, appWidgetId: Int) 
     val root = GlanceModifier
         .fillMaxSize()
         .background(theme.surface)
-        .cornerRadius(24.dp)
+        .then(platformCornerRadius(inner = false))
         .clickable(action)
         .padding(
             horizontal = WidgetLayout.PADDING_HORIZONTAL_DP.dp,
@@ -322,150 +414,327 @@ private fun MarketRateContent(repository: WidgetsRepository?, appWidgetId: Int) 
             // forgotten from the app — dead state until the launcher
             // removal finishes it (tap just opens the app)
             config?.removed == true -> {
-                Text("Removed", style = theme.tStyle(theme.textMuted, 11.sp))
+                Text("Removed", style = theme.tStyle(theme.textMuted, 11.sp, bold = false))
                 Text("Long-press to delete", style = theme.tStyle(theme.textMuted, 9.sp, bold = false))
             }
             config == null -> {
-                Text("Pick a market", style = theme.tStyle(theme.textSecondary, 12.sp))
+                Text("Pick a market", style = theme.tStyle(theme.textSecondary, 12.sp, bold = false))
             }
-            else -> Column(modifier = GlanceModifier.fillMaxSize()) {
-                // the refresh button rides the top-right corner on the wide layouts
-                val refreshButton: @Composable () -> Unit = {
-                    Box(
-                        modifier = GlanceModifier
-                            .background(theme.panel)
-                            .cornerRadius(12.dp)
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                            .clickable(actionRunCallback<RefreshMarketAction>()),
-                    ) {
-                        Text("⟳", maxLines = 1, style = theme.tStyle(theme.textSecondary, 13.sp))
-                    }
+            render.plan == null || render.labels == null -> {
+                // placed, but the first snapshot has not landed yet
+                Column(modifier = GlanceModifier.fillMaxSize()) {
+                    Text(render.words.pair, maxLines = 1, style = theme.tStyle(theme.textSecondary, 11.sp, bold = false))
+                    Text("…", style = theme.tStyle(theme.textPrimary, 24.sp))
                 }
-                if (!wide) {
-                    // SMALL — the original stacked look, themed
-                    Row(modifier = GlanceModifier.fillMaxWidth()) {
-                        Text(
-                            "${config.base}/${config.quote}",
-                            maxLines = 1,
-                            style = theme.tStyle(theme.textSecondary, pairSize),
-                            modifier = GlanceModifier.defaultWeight(),
-                        )
-                        refreshButton()
-                    }
-                    if (snapshot == null) {
-                        Text("…", style = theme.tStyle(theme.textPrimary, rateSize))
-                    } else {
-                        Text(formatRate(snapshot.rate), style = theme.tStyle(theme.textPrimary, rateSize))
-                        if (WidgetElement.DAY_CHANGE in visible) {
-                            snapshot.dayDeltaPercent?.let { delta -> if (!compact) DeltaChip(delta, theme) }
-                        }
-                        if (WidgetElement.INVERSE_RATE in visible && snapshot.rate > 0.0) {
-                            Text(
-                                inverseRateLabel(config.base, config.quote, snapshot.rate),
-                                modifier = GlanceModifier.padding(top = WidgetLayout.GAP_DP.dp),
-                                style = theme.tSmall(),
-                                maxLines = plan?.inverseRateLines ?: 1,
-                            )
-                        }
-                        render.chart?.let { chart ->
-                            Image(
-                                provider = ImageProvider(chart.bitmap),
-                                contentDescription = null,
-                                modifier = GlanceModifier
-                                    .padding(top = WidgetLayout.GAP_DP.dp)
-                                    .width(chart.widthDp.dp)
-                                    // Glance's padding sits inside a view's fixed size, so the
-                                    // gap goes on top of the chart's own height
-                                    .height((chart.heightDp + WidgetLayout.GAP_DP).dp),
-                                contentScale = ContentScale.FillBounds,
-                            )
-                        }
-                        if (WidgetElement.PERIOD_HIGH_LOW in visible && plan != null) {
-                            highLowLabels(series)?.let { (high, low) ->
-                                val hl = GlanceModifier.padding(top = WidgetLayout.GAP_DP.dp)
-                                if (plan.highLowStacked) {
-                                    Column(modifier = hl, horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(high, style = theme.tSmall(), maxLines = 1)
-                                        Text(low, style = theme.tSmall(), maxLines = 1)
-                                    }
-                                } else {
-                                    Row(modifier = hl, verticalAlignment = Alignment.CenterVertically) {
-                                        Text(high, style = theme.tSmall(), maxLines = 1)
-                                        Spacer(modifier = GlanceModifier.width(WidgetLayout.HIGH_LOW_GAP_DP.dp))
-                                        Text(low, style = theme.tSmall(), maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // WIDE / LARGE — texts left, quick amounts right, chart below
-                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Column(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Top) {
-                            Text(
-                                "${config.base}/${config.quote}",
-                                maxLines = 1,
-                                style = theme.tStyle(theme.textSecondary, 11.sp),
-                            )
-                            if (snapshot == null) {
-                                Text("…", style = theme.tStyle(theme.textPrimary, rateSize))
-                            } else {
-                                Text(formatRate(snapshot.rate), style = theme.tStyle(theme.textPrimary, rateSize))
-                                if (WidgetElement.DAY_CHANGE in visible) {
-                                    snapshot.dayDeltaPercent?.let { delta ->
-                                        Text(
-                                            "${if (delta >= 0) "▲ +" else "▼ -"}%.2f%%".format(Locale.US, abs(delta)),
-                                            style = theme.tStyle(
-                                                if (delta >= 0) theme.accent else theme.negative,
-                                                11.sp,
-                                            ),
-                                            modifier = GlanceModifier.padding(top = 2.dp),
-                                        )
-                                    }
-                                }
-                                if (WidgetElement.INVERSE_RATE in visible && snapshot.rate > 0.0) {
-                                    Text(
-                                        inverseRateLabel(config.base, config.quote, snapshot.rate),
-                                        style = theme.tSmall(),
-                                        maxLines = plan?.inverseRateLines ?: 1,
-                                        modifier = GlanceModifier.padding(top = WidgetLayout.GAP_DP.dp),
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        refreshButton()
-                        Spacer(modifier = GlanceModifier.width(4.dp))
-                        if (WidgetElement.QUICK_AMOUNTS in visible && snapshot != null) {
-                            QuickAmountsPanel(config, snapshot, theme, compactRows = sizeClass == WidgetSizeClass.WIDE)
-                        }
-                    }
-                    render.chart?.let { chart ->
-                        Image(
-                            provider = ImageProvider(chart.bitmap),
-                            contentDescription = null,
-                            modifier = GlanceModifier
-                                .padding(top = WidgetLayout.GAP_DP.dp)
-                                .fillMaxWidth()
-                                .height((chart.heightDp + WidgetLayout.GAP_DP).dp),
-                            contentScale = ContentScale.FillBounds,
-                        )
-                    }
-                    if (WidgetElement.PERIOD_HIGH_LOW in visible && plan != null) {
-                        highLowLabels(series)?.let { (high, low) ->
-                            Row(
-                                modifier = GlanceModifier
-                                    .padding(top = WidgetLayout.GAP_DP.dp)
-                                    .fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(high, style = theme.tSmall(), maxLines = 1)
-                                Spacer(modifier = GlanceModifier.width(WidgetLayout.HIGH_LOW_GAP_DP.dp))
-                                Text(low, style = theme.tSmall(), maxLines = 1)
-                            }
-                        }
-                    }
+            }
+            else -> MarketBody(render)
+        }
+    }
+}
+
+// ---- the three layouts -------------------------------------------------------
+
+@Composable
+private fun MarketBody(render: MarketRender) {
+    val plan = render.plan ?: return
+    when (plan.sizeClass) {
+        WidgetSizeClass.SMALL -> Column(modifier = GlanceModifier.fillMaxSize()) {
+            TextsColumn(render, plan)
+            UnderTheTexts(render, plan)
+        }
+        WidgetSizeClass.WIDE -> WideBody(render, plan)
+        WidgetSizeClass.LARGE -> Column(modifier = GlanceModifier.fillMaxSize()) {
+            HeaderRow(render, plan)
+            RateText(render, plan)
+            MetaLine(render, plan)
+            InverseText(render, plan)
+            UnderTheTexts(render, plan)
+            if (WidgetElement.QUICK_AMOUNTS in plan.visible) {
+                Spacer(modifier = GlanceModifier.height(WidgetLayout.GAP_DP.dp))
+                QuickAmountsPanel(render, plan, beside = false)
+            }
+        }
+    }
+}
+
+/**
+ * Wide: the chart in a column right of the texts; without a chart, the
+ * quick amounts panel is what stands beside them; a cell too short for
+ * the pair label shows the big number and one line under it.
+ */
+@Composable
+private fun WideBody(render: MarketRender, plan: WidgetLayoutPlan) {
+    when {
+        plan.chartBesideTexts -> Row(modifier = GlanceModifier.fillMaxSize()) {
+            TextsColumn(render, plan, modifier = GlanceModifier.defaultWeight())
+            Spacer(modifier = GlanceModifier.width(WidgetLayout.COLUMN_GAP_DP.dp))
+            // the chart column is as wide as the chart; the low / high sit under it
+            Column(modifier = GlanceModifier.width(plan.chartWidthDp.dp)) {
+                UnderTheTexts(render, plan)
+            }
+        }
+        plan.panelBesideTexts -> Column(modifier = GlanceModifier.fillMaxSize()) {
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                TextsColumn(render, plan, modifier = GlanceModifier.defaultWeight())
+                Spacer(modifier = GlanceModifier.width(WidgetLayout.COLUMN_GAP_DP.dp))
+                QuickAmountsPanel(render, plan, beside = true)
+            }
+            LowHighBlock(render, plan)
+        }
+        else -> Column(modifier = GlanceModifier.fillMaxSize()) {
+            TextsColumn(render, plan)
+            LowHighBlock(render, plan)
+        }
+    }
+}
+
+/** The pair label, the converted amount and what belongs under it. */
+@Composable
+private fun TextsColumn(
+    render: MarketRender,
+    plan: WidgetLayoutPlan,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    Column(modifier = modifier) {
+        if (WidgetElement.PAIR in plan.visible) {
+            PairText(render.words.pair, render.theme, plan)
+        }
+        RateText(render, plan)
+        if (plan.metaRow) MetaLine(render, plan) else StackedMeta(render, plan)
+        InverseText(render, plan)
+    }
+}
+
+/** The chart with the low and the high under it — or, without a chart, the low and the high alone. */
+@Composable
+private fun UnderTheTexts(render: MarketRender, plan: WidgetLayoutPlan) {
+    if (plan.hasChart) {
+        Spacer(modifier = GlanceModifier.height(WidgetLayout.GAP_DP.dp))
+        render.chart?.let { chart ->
+            Image(
+                provider = ImageProvider(chart.bitmap),
+                contentDescription = null,
+                modifier = GlanceModifier
+                    .width(chart.widthDp.dp)
+                    .height(chart.heightDp.dp),
+                contentScale = ContentScale.FillBounds,
+            )
+        }
+    }
+    LowHighBlock(render, plan)
+}
+
+/** Large: the pair label with the refresh disc at the end of its row. */
+@Composable
+private fun HeaderRow(render: MarketRender, plan: WidgetLayoutPlan) {
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PairText(render.words.pair, render.theme, plan, modifier = GlanceModifier.defaultWeight())
+        render.refreshIcon?.let { icon ->
+            Image(
+                provider = ImageProvider(icon),
+                contentDescription = render.words.refresh,
+                modifier = GlanceModifier
+                    .size(WidgetLayout.REFRESH_BUTTON_DP.dp)
+                    .clickable(actionRunCallback<RefreshMarketAction>()),
+            )
+        }
+    }
+}
+
+// ---- the pieces ---------------------------------------------------------------
+
+@Composable
+private fun PairText(text: String, theme: WidgetTheme, plan: WidgetLayoutPlan, modifier: GlanceModifier = GlanceModifier) {
+    Text(
+        text,
+        maxLines = 1,
+        style = theme.tStyle(theme.textSecondary, plan.pairSp.sp, bold = false),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun RateText(render: MarketRender, plan: WidgetLayoutPlan) {
+    Text(
+        render.labels?.rate ?: "…",
+        maxLines = 1,
+        style = render.theme.tStyle(render.theme.textPrimary, plan.rateSp.sp),
+    )
+}
+
+@Composable
+private fun AmountText(render: MarketRender, plan: WidgetLayoutPlan, modifier: GlanceModifier = GlanceModifier) {
+    Text(
+        render.labels?.amount ?: "",
+        maxLines = 1,
+        style = render.theme.tStyle(render.theme.textSecondary, plan.amountSp.sp, bold = false),
+        modifier = modifier,
+    )
+}
+
+/** "0.10% ↑" — the change without its sign; the arrow carries it. */
+@Composable
+private fun DayChangeText(render: MarketRender, plan: WidgetLayoutPlan) {
+    val delta = render.labels?.dayDeltaPercent ?: return
+    val rising = delta >= 0
+    val color = if (rising) render.theme.accent else render.theme.negative
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            formatWidgetPercent(delta) + "%",
+            maxLines = 1,
+            style = render.theme.tStyle(color, plan.textSp.sp),
+        )
+        Spacer(modifier = GlanceModifier.width(WidgetLayout.CHIP_ARROW_GAP_DP.dp))
+        Text(
+            if (rising) "↑" else "↓",
+            maxLines = 1,
+            style = render.theme.tStyle(color, plan.textSp.sp, bold = false),
+        )
+    }
+}
+
+@Composable
+private fun DateText(render: MarketRender, plan: WidgetLayoutPlan) {
+    Text(
+        render.date ?: "",
+        maxLines = 1,
+        style = render.theme.tStyle(render.theme.textMuted, plan.dateSp.sp, bold = false),
+    )
+}
+
+@Composable
+private fun InverseText(render: MarketRender, plan: WidgetLayoutPlan) {
+    if (WidgetElement.INVERSE_RATE !in plan.visible) return
+    Text(
+        render.labels?.inverse ?: "",
+        maxLines = plan.inverseRateLines,
+        style = render.theme.tStyle(render.theme.textSecondary, plan.smallSp.sp, bold = false),
+        modifier = GlanceModifier.padding(top = WidgetLayout.GAP_DP.dp),
+    )
+}
+
+/** One line: the amount, the day change, the date. */
+@Composable
+private fun MetaLine(render: MarketRender, plan: WidgetLayoutPlan) {
+    val showsChange = WidgetElement.DAY_CHANGE in plan.visible
+    val showsDate = WidgetElement.DATE in plan.visible && render.date != null
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // wrap-content, so the day change follows the amount closely, as in
+        // the design — the plan only chose one line for what it measured to fit
+        AmountText(render, plan)
+        if (showsChange) {
+            Spacer(modifier = GlanceModifier.width(WidgetLayout.META_GAP_DP.dp))
+            DayChangeText(render, plan)
+        }
+        if (showsDate) {
+            Spacer(modifier = GlanceModifier.width(WidgetLayout.META_GAP_DP.dp))
+            DateText(render, plan)
+        }
+    }
+}
+
+/** Stacked: the amount, then the day change and the date on their own lines. */
+@Composable
+private fun StackedMeta(render: MarketRender, plan: WidgetLayoutPlan) {
+    Column {
+        AmountText(render, plan)
+        // on the small card the lines under the amount get air above them
+        val gap = if (plan.sizeClass == WidgetSizeClass.SMALL) WidgetLayout.GAP_DP.dp else 0.dp
+        if (WidgetElement.DAY_CHANGE in plan.visible) {
+            Spacer(modifier = GlanceModifier.height(gap))
+            DayChangeText(render, plan)
+        }
+        if (WidgetElement.DATE in plan.visible && render.date != null) {
+            Spacer(modifier = GlanceModifier.height(WidgetLayout.GAP_DP.dp))
+            DateText(render, plan)
+        }
+    }
+}
+
+/**
+ * The range's low and high. Two label-over-value columns when they fit
+ * side by side; on a narrow widget "Low …… €40.85" rows instead.
+ */
+@Composable
+private fun LowHighBlock(render: MarketRender, plan: WidgetLayoutPlan, modifier: GlanceModifier = GlanceModifier) {
+    if (WidgetElement.PERIOD_HIGH_LOW !in plan.visible) return
+    val low = render.labels?.low ?: return
+    val high = render.labels?.high ?: return
+    val theme = render.theme
+    Column(modifier = modifier) {
+        Spacer(modifier = GlanceModifier.height(WidgetLayout.GAP_DP.dp))
+        if (plan.highLowRows) {
+            LowHighRow(render.words.low, low, theme, plan)
+            LowHighRow(render.words.high, high, theme, plan)
+        } else {
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                Column {
+                    LowHighLabel(render.words.low, theme, plan)
+                    LowHighValue(low, theme, plan)
                 }
+                Spacer(modifier = GlanceModifier.width(WidgetLayout.HIGH_LOW_GAP_DP.dp))
+                Column {
+                    LowHighLabel(render.words.high, theme, plan)
+                    LowHighValue(high, theme, plan)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LowHighRow(label: String, value: String, theme: WidgetTheme, plan: WidgetLayoutPlan) {
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            maxLines = 1,
+            style = theme.tStyle(theme.textMuted, plan.smallSp.sp, bold = false),
+            modifier = GlanceModifier.defaultWeight(),
+        )
+        Text(value, maxLines = 1, style = theme.tStyle(theme.textPrimary, plan.valueSp.sp))
+    }
+}
+
+@Composable
+private fun LowHighLabel(label: String, theme: WidgetTheme, plan: WidgetLayoutPlan) {
+    Text(label, maxLines = 1, style = theme.tStyle(theme.textMuted, plan.smallSp.sp, bold = false))
+}
+
+@Composable
+private fun LowHighValue(value: String, theme: WidgetTheme, plan: WidgetLayoutPlan) {
+    Text(value, maxLines = 1, style = theme.tStyle(theme.textPrimary, plan.valueSp.sp))
+}
+
+/** The quick amounts panel: four presets with each converted at the current rate. */
+@Composable
+private fun QuickAmountsPanel(render: MarketRender, plan: WidgetLayoutPlan, beside: Boolean) {
+    val theme = render.theme
+    val rows = render.labels?.quickRows ?: return
+    val padding = if (beside) WidgetLayout.PANEL_COMPACT_PADDING_DP else WidgetLayout.PANEL_PADDING_DP
+    val gap = if (beside) WidgetLayout.PANEL_COMPACT_GAP_DP else WidgetLayout.PANEL_GAP_DP
+    val panel = if (beside) {
+        // wrap-content: the panel is as wide as its rows
+        GlanceModifier.width(WidgetLayout.PANEL_WIDTH_DP.dp)
+    } else {
+        GlanceModifier.fillMaxWidth()
+    }
+    Column(
+        modifier = panel
+            .background(theme.panel)
+            // the platform's inner radius: the outer one less the widget's padding
+            .then(platformCornerRadius(inner = true))
+            .padding(horizontal = WidgetLayout.PANEL_PADDING_DP.dp, vertical = padding.dp),
+    ) {
+        rows.forEachIndexed { index, (amount, value) ->
+            if (index > 0) Spacer(modifier = GlanceModifier.height(gap.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    amount,
+                    maxLines = 1,
+                    style = theme.tStyle(theme.textSecondary, plan.panelLabelSp.sp, bold = false),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+                Text(value, maxLines = 1, style = theme.tStyle(theme.textPrimary, plan.panelValueSp.sp))
             }
         }
     }
@@ -476,66 +745,6 @@ private fun WidgetTheme.tStyle(color: Color, size: TextUnit, bold: Boolean = tru
     fontSize = size,
     fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
 )
-
-private fun WidgetTheme.tSmall() = tStyle(textSecondary, 9.sp)
-
-/** The quick amounts panel: four presets with each converted at the current rate. */
-@Composable
-private fun QuickAmountsPanel(
-    config: WidgetConfig,
-    snapshot: WidgetSnapshot,
-    theme: WidgetTheme,
-    compactRows: Boolean,
-) {
-    Column(
-        modifier = GlanceModifier
-            .background(theme.panel)
-            .cornerRadius(14.dp)
-            .padding(horizontal = 10.dp, vertical = if (compactRows) 4.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AMOUNT_ROWS.forEachIndexed { index, amount ->
-            if (index > 0) Spacer(modifier = GlanceModifier.height(if (compactRows) 2.dp else 4.dp))
-            Row(
-                // fixed width — fillMaxWidth rows inside a wrap-content panel
-                // would stretch the panel across the whole widget
-                modifier = GlanceModifier.width((WidgetLayout.PANEL_WIDTH_DP.dp - 20.dp)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    trimAmount(amount),
-                    maxLines = 1,
-                    style = theme.tStyle(theme.textSecondary, if (compactRows) 9.sp else 10.sp, bold = false),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                Text(
-                    formatRate(amount * snapshot.rate),
-                    maxLines = 1,
-                    style = theme.tStyle(theme.textPrimary, if (compactRows) 10.sp else 11.sp),
-                )
-            }
-        }
-    }
-}
-
-private val AMOUNT_ROWS = listOf(1.0, 10.0, 100.0, 1000.0)
-
-@Composable
-private fun DeltaChip(delta: Double, theme: WidgetTheme) {
-    val positive = delta >= 0
-    val color = if (positive) theme.accent else theme.negative
-    Box(
-        modifier = GlanceModifier
-            .cornerRadius(10.dp)
-            .background(color.copy(alpha = 0.2f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(
-            "${if (positive) "▲ +" else "▼ -"}%.2f%%".format(Locale.US, abs(delta)),
-            style = theme.tStyle(color, 10.sp),
-        )
-    }
-}
 
 /** Refresh tap — refetch the rates; the store change repaints this widget. */
 class RefreshMarketAction : ActionCallback {

@@ -8,7 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -33,18 +32,19 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import dali.hamza.shared.data.widgets.WidgetSnapshotStore
 import dali.hamza.shared.data.widgets.WidgetsRepository
 import dali.hamza.shared.domain.models.DEFAULT_WIDGET_ELEMENTS
+import dali.hamza.shared.domain.models.DEFAULT_WIDGET_THEME
 import dali.hamza.shared.domain.models.WidgetChartRange
 import dali.hamza.shared.domain.models.WidgetConfig
 import dali.hamza.shared.domain.models.WidgetElement
-import dali.hamza.shared.domain.models.WidgetLayoutPlan
+import dali.hamza.shared.domain.models.WidgetLabels
 import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSeriesPoint
 import dali.hamza.shared.domain.models.WidgetSnapshot
+import dali.hamza.shared.platform.currencySymbol
+import dali.hamza.shared.platform.currentLanguageTag
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -62,9 +62,10 @@ import kotlin.math.sin
 /**
  * Draws the real configurable market widget — RemoteViews and all —
  * through an AppWidgetHostView at launcher cell sizes, for the element
- * combinations the config sheet can produce, and checks three things
- * about every one: what was drawn is what the plan said, nothing sticks
- * out of the widget, and Glance could compose it at all. This is where
+ * combinations the config sheet can produce (the reference design's six
+ * variants among them), and checks four things about every one: what was
+ * drawn is what the plan said, nothing sticks out of the widget, no line
+ * of text is cut off, and Glance could compose it at all. This is where
  * Glance composition errors surface; no JVM test can see them.
  *
  * Binding a widget is a launcher's privilege (`BIND_APPWIDGET`), which the
@@ -98,27 +99,37 @@ class MarketWidgetRenderTest {
 
     private val everything = WidgetElement.entries
 
+    /** The reference design's market: 1,000 CZK is €41.07, up 0.10% on the day. */
     private val snapshot = WidgetSnapshot(
-        base = "USD",
+        base = "CZK",
         quote = "EUR",
-        rate = 1.0834,
-        prevClose = 1.0801,
+        rate = 0.04107,
+        prevClose = 0.0410286,
         fetchedAt = System.currentTimeMillis(),
     )
 
-    /** A month that rises with two dips and ends on the snapshot's rate. */
+    /** A month that rises with a dip on the way and ends on the snapshot's rate. */
     private val series = WidgetSeries(
-        base = "USD",
+        base = "CZK",
         quote = "EUR",
         range = WidgetChartRange.ONE_MONTH,
         points = List(30) { index ->
             val t = index / 29.0
             WidgetSeriesPoint(
                 day = "2026-11-" + (index + 1).toString().padStart(2, '0'),
-                rate = 1.0420 + (snapshot.rate - 1.0420) * t + 0.0030 * sin(index * 0.9),
+                rate = 0.0392 + (snapshot.rate - 0.0392) * t + 0.0012 * sin(index * 0.9),
             )
         },
         fetchedAt = System.currentTimeMillis(),
+    )
+
+    /** The design's "-least" selection with its chart: the card, the tall and the large variant. */
+    private val withChart = listOf(
+        WidgetElement.PAIR,
+        WidgetElement.RATE,
+        WidgetElement.DAY_CHANGE,
+        WidgetElement.CHART,
+        WidgetElement.PERIOD_HIGH_LOW,
     )
 
     @Before
@@ -140,8 +151,27 @@ class MarketWidgetRenderTest {
         saveShots()
     }
 
+    // ---- the reference design's six variants --------------------------------
+
     @Test
-    fun aCardKeepsItsOriginalLook() = render("card-original", DEFAULT_WIDGET_ELEMENTS, 110, 110)
+    fun smallLeast() = render("small-least", DEFAULT_WIDGET_ELEMENTS, 130, 150)
+
+    @Test
+    fun wideLeast() = render("wide-least", everything, 250, 150)
+
+    @Test
+    fun wideFlat() = render("wide-flat", everything, 250, 82)
+
+    @Test
+    fun tallLeast() = render("tall-least", withChart, 110, 230)
+
+    @Test
+    fun largeLeast() = render("large-least", withChart, 250, 300)
+
+    @Test
+    fun largeHigh() = render("large-high", everything, 250, 400)
+
+    // ---- what the launcher can make of the cell ------------------------------
 
     @Test
     fun aRoomyCardShowsEverything() = render("card-all-150", everything, 150, 150)
@@ -150,16 +180,11 @@ class MarketWidgetRenderTest {
     fun aSmallCardDropsTheLeastUsefulAdditions() = render("card-all-110", everything, 110, 110)
 
     @Test
-    fun aWideCellLaysOutTextsPanelAndChart() =
-        render("wide-all", everything + WidgetElement.QUICK_AMOUNTS, 260, 110)
+    fun aDenseWideCellDropsByPriority() = render("wide-dense", everything, 260, 110)
 
     @Test
-    fun aWideCellThatIsShortDropsByPriority() =
-        render("wide-short", everything + WidgetElement.QUICK_AMOUNTS, 260, 94 + 16)
-
-    @Test
-    fun aLargeCellShowsEverythingWithATallChart() =
-        render("large-all", everything + WidgetElement.QUICK_AMOUNTS, 260, 306)
+    fun aWideCellPutsThePanelBesideTheTexts() =
+        render("wide-panel", listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.DAY_CHANGE, WidgetElement.QUICK_AMOUNTS), 250, 110)
 
     @Test
     fun theCompactTypeOnlyAddsTheChart() = render("card-all-compact", everything, 80, 110)
@@ -167,6 +192,12 @@ class MarketWidgetRenderTest {
     @Test
     fun aChartWithoutASeriesIsLeftOut() =
         render("card-chart-no-series", listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.CHART), 150, 150, series = null)
+
+    @Test
+    fun aWidgetThatStoredNoThemeKeepsTheDarkLook() = render("card-graphite", DEFAULT_WIDGET_ELEMENTS, 110, 110, theme = "graphite")
+
+    @Test
+    fun aWidgetThatStoredNoAmountConvertsOne() = render("card-unit", DEFAULT_WIDGET_ELEMENTS, 110, 110, amount = null)
 
     @Test
     fun aRunningWidgetFollowsTheStoreWithoutBeingAskedToRender() {
@@ -179,10 +210,10 @@ class MarketWidgetRenderTest {
 
         // the user picks another pair in the sheet: the store changes, and no
         // one asks this running widget for a render
-        store.saveSnapshots(listOf(snapshot.copy(quote = "GBP", rate = 0.8123, prevClose = 0.8100)))
+        store.saveSnapshots(listOf(snapshot.copy(quote = "GBP", rate = 0.03456, prevClose = 0.0345)))
         repository.saveConfig(config.copy(quote = "GBP"))
 
-        val followed = awaitTexts(hostView) { texts -> texts.containsAll(listOf("USD/GBP", "0.81230")) }
+        val followed = awaitTexts(hostView) { texts -> texts.containsAll(listOf("CZK to GBP", "£34.56")) }
         assertTrue(
             "a running composition must re-read the store when it is written — last it drew ${describe(hostView)}",
             followed,
@@ -190,23 +221,44 @@ class MarketWidgetRenderTest {
     }
 
     @Test
-    fun theConfigSheetShowsTheElementsAndItsPreview() {
+    fun theConfigSheetShowsTheOptionsAndItsPreviewAtEverySize() {
         val id = bind(everything)
-        val intent = Intent(context, MarketRateWidgetConfigActivity::class.java)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        ActivityScenario.launch<MarketRateWidgetConfigActivity>(intent).use { scenario ->
-            SystemClock.sleep(1_500)
-            shot("config-sheet")
-            // the elements sit below the pair; bring them into view
-            instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 900 400").close()
-            SystemClock.sleep(900)
-            shot("config-sheet-scrolled")
-            scenario.onActivity { it.finish() }
+        val manager = AppWidgetManager.getInstance(context)
+        listOf(Triple("small", 110, 130), Triple("wide", 250, 150), Triple("large", 250, 400)).forEach { (name, width, height) ->
+            manager.updateAppWidgetOptions(id, cell(width, height))
+            // the service applies new options in its own time; the sheet reads them as it starts
+            val applied = SystemClock.uptimeMillis() + 5_000
+            while (manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) != width &&
+                SystemClock.uptimeMillis() < applied
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertEquals(
+                "$name: the widget's options were not applied before the sheet started",
+                width,
+                manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            )
+            val intent = Intent(context, MarketRateWidgetConfigActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            ActivityScenario.launch<MarketRateWidgetConfigActivity>(intent).use { scenario ->
+                SystemClock.sleep(1_500)
+                shot("config-sheet-$name-top")
+                // the options sit below the pair; bring them into view
+                instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 700 400").close()
+                SystemClock.sleep(900)
+                shot("config-sheet-$name-options")
+                instrumentation.uiAutomation.executeShellCommand("input swipe 540 1900 540 700 400").close()
+                SystemClock.sleep(900)
+                shot("config-sheet-$name-preview")
+                scenario.onActivity { it.finish() }
+            }
         }
     }
 
+    // ---- the checks ----------------------------------------------------------
+
     /** What the widget drew, and the plan it had to follow. */
-    private class Drawn(val root: View, val plan: WidgetLayoutPlan)
+    private class Drawn(val root: View, val plan: dali.hamza.shared.domain.models.WidgetLayoutPlan)
 
     private fun Drawn.views(): List<View> = flatten(root)
     private fun Drawn.texts(): List<String> = views().filterIsInstance<TextView>().map { it.text.toString() }
@@ -217,15 +269,19 @@ class MarketWidgetRenderTest {
         widthDp: Int,
         heightDp: Int,
         series: WidgetSeries? = this.series,
+        theme: String = DEFAULT_WIDGET_THEME,
+        amount: Double? = 1000.0,
     ) {
-        val id = bind(elements, series)
+        val id = bind(elements, series, theme, amount)
         val config = KoinPlatform.getKoin().get<WidgetsRepository>().configs().single { it.id == id.toString() }
+        val labels = WidgetLabels(config, snapshot, series, currencySymbol(config.quote, currentLanguageTag()))
         val plan = marketWidgetPlan(
-            config = config,
-            snapshot = snapshot,
-            series = series,
-            size = DpSize(widthDp.dp, heightDp.dp),
+            config,
+            labels,
+            DpSize(widthDp.dp, heightDp.dp),
             fontScale = context.resources.configuration.fontScale,
+            words = widgetStrings(context, config.base, config.quote, currentLanguageTag()),
+            dateText = formatWidgetDate(labels.lastDay, currentLanguageTag()),
         )
 
         val hostView = show(id, widthDp, heightDp, name)
@@ -235,27 +291,38 @@ class MarketWidgetRenderTest {
         val seen = "$name ${sizesOf(id)}"
         shot(name, hostView)
 
-        assertTrue("$seen: the pair and the rate are drawn (got $texts)", texts.containsAll(listOf("USD/EUR", "1.0834")))
+        val visible = plan.visible
+        // the converted amount and its caption are always drawn
+        assertTrue("$seen: the converted amount is drawn (got $texts)", texts.contains(labels.rate))
+        assertTrue("$seen: the amount line is drawn (got $texts)", texts.contains(labels.amount))
+        assertEquals("$seen: the pair label follows the plan", WidgetElement.PAIR in visible, "CZK to EUR" in texts)
         assertEquals("$seen: nothing may stick out of the widget\n${describe(hostView)}", "", overflow(hostView))
-        // every render carries one full-size image for its background layer,
-        // the refresh button's rounded background is an image too, and the
-        // chart is one more
+        assertEquals("$seen: no line of text may be cut off\n${describe(hostView)}", "", clipped(hostView))
+        // every render carries one full-size image for its background layer;
+        // the chart is one more, and the clickable refresh disc two (its
+        // ripple under the image)
         assertEquals(
-            "$seen: images are the background layer, the refresh button and the chart",
-            2 + (if (plan.hasChart) 1 else 0),
+            "$seen: images are the background layer, the chart and the refresh disc\n${describe(hostView)}",
+            1 + (if (plan.hasChart) 1 else 0) + (if (plan.showsRefresh) 2 else 0),
             drawn.views().count { it is ImageView },
         )
-        assertEquals("$seen: the chip follows the plan", WidgetElement.DAY_CHANGE in plan.visible, texts.any { it.endsWith("%") })
-        assertEquals("$seen: the inverse rate follows the plan", WidgetElement.INVERSE_RATE in plan.visible, "1 EUR = 0.92302 USD" in texts)
-        assertEquals("$seen: the high and low follow the plan", WidgetElement.PERIOD_HIGH_LOW in plan.visible, texts.any { it.startsWith("H ") })
-        assertEquals("$seen: the quick amounts follow the plan", WidgetElement.QUICK_AMOUNTS in plan.visible, "1K" in texts)
+        assertEquals("$seen: the day change follows the plan", WidgetElement.DAY_CHANGE in visible, texts.any { it.endsWith("%") })
+        assertEquals("$seen: its arrow follows it", WidgetElement.DAY_CHANGE in visible, "↑" in texts)
+        assertEquals("$seen: the date follows the plan", WidgetElement.DATE in visible, "Nov 30" in texts)
+        assertEquals("$seen: the inverse rate follows the plan", WidgetElement.INVERSE_RATE in visible, labels.inverse in texts)
+        assertEquals("$seen: the chip reads like the design (got $texts)", WidgetElement.DAY_CHANGE !in visible || "0.10%" in texts, true)
+        assertEquals("$seen: the low follows the plan", WidgetElement.PERIOD_HIGH_LOW in visible, "Low" in texts)
+        assertEquals("$seen: the high follows the plan", WidgetElement.PERIOD_HIGH_LOW in visible, "High" in texts)
+        assertEquals("$seen: the quick amounts follow the plan", WidgetElement.QUICK_AMOUNTS in visible, "5,000" in texts)
+        // a widget without its data never invents it
+        assertTrue("$seen: no series, no chart", !plan.hasChart || labels.hasSeries)
     }
 
     /**
      * Put an already bound widget on screen in a cell of this size, ask for
      * a render twice (the first puts the configured content up, the second
      * makes sure a render that was still in flight has not replaced it),
-     * and wait until it drew its pair.
+     * and wait until it drew its converted amount.
      */
     private fun show(id: Int, widthDp: Int, heightDp: Int, name: String): AppWidgetHostView {
         val manager = AppWidgetManager.getInstance(context)
@@ -273,7 +340,7 @@ class MarketWidgetRenderTest {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFFEDE9E4)),
+                    .background(Color(0xFFB4B8C1)),
                 contentAlignment = Alignment.Center,
             ) {
                 AndroidView(
@@ -292,12 +359,17 @@ class MarketWidgetRenderTest {
             configured = configured || awaitConfigured(hostView)
             SystemClock.sleep(800)
         }
-        assertTrue("$name: the widget never showed its pair — last it drew ${describe(hostView)}", configured)
+        assertTrue("$name: the widget never showed its rate — last it drew ${describe(hostView)}", configured)
         return hostView
     }
 
     /** Bind one widget and give it everything it needs. Skips where the host may not bind. */
-    private fun bind(elements: List<WidgetElement>, series: WidgetSeries? = this.series): Int {
+    private fun bind(
+        elements: List<WidgetElement>,
+        series: WidgetSeries? = this.series,
+        theme: String = DEFAULT_WIDGET_THEME,
+        amount: Double? = 1000.0,
+    ): Int {
         val koin = KoinPlatform.getKoin()
         val repository = koin.get<WidgetsRepository>()
         val store = koin.get<WidgetSnapshotStore>()
@@ -314,10 +386,12 @@ class MarketWidgetRenderTest {
         repository.saveConfig(
             WidgetConfig(
                 id = id.toString(),
-                base = "USD",
+                base = "CZK",
                 quote = "EUR",
                 elements = elements,
                 chartRange = WidgetChartRange.ONE_MONTH,
+                theme = theme,
+                amount = amount,
             ),
         )
         store.saveSnapshots(listOf(snapshot))
@@ -377,9 +451,9 @@ class MarketWidgetRenderTest {
 
     /** Wait until the configured content is up; `false` if it never is. */
     private fun awaitConfigured(hostView: AppWidgetHostView): Boolean =
-        awaitTexts(hostView) { it.contains("USD/EUR") }
+        awaitTexts(hostView) { it.any { text -> text.startsWith("€") || text.startsWith("£") || text.startsWith("$") } }
 
-    /** Wait until the widget's texts satisfy [test]; `false` if they never do. */
+    /** Wait until the widget's texts satisfy [test]; `false` if it never does. */
     private fun awaitTexts(hostView: AppWidgetHostView, test: (List<String>) -> Boolean): Boolean {
         val deadline = SystemClock.uptimeMillis() + 15_000
         while (SystemClock.uptimeMillis() < deadline) {
@@ -468,22 +542,44 @@ class MarketWidgetRenderTest {
     }
 
     /**
-     * A widget, drawn from its own host view into a bitmap with a little air
-     * around it — whatever else is on screen at the time.
+     * Single lines of text wider than the box they were given — the widget
+     * cut them off. Empty when every line fits. Read on the main thread.
+     */
+    private fun clipped(hostView: AppWidgetHostView): String {
+        lateinit var cut: List<String>
+        compose.runOnUiThread {
+            cut = mutableListOf()
+            flatten(hostView).filterIsInstance<TextView>().forEach { view ->
+                val text = view.text?.toString().orEmpty()
+                val room = view.width - view.paddingLeft - view.paddingRight
+                if (text.isNotEmpty() && view.lineCount <= 1 && room > 0 && view.paint.measureText(text) > room + 1f) {
+                    cut += "'$text' needs ${view.paint.measureText(text).roundToInt()}px, has $room"
+                }
+            }
+        }
+        return cut.joinToString("; ")
+    }
+
+    /**
+     * A widget off the real screen, with a little air around it. The screen
+     * itself is captured — a view drawn into a software canvas loses the
+     * rounded corners the launcher's hardware rendering gives it.
      */
     private fun shot(name: String, of: AppWidgetHostView) {
+        SystemClock.sleep(400)
         val air = (10 * context.resources.displayMetrics.density).roundToInt()
-        lateinit var bitmap: Bitmap
+        val location = IntArray(2)
+        lateinit var rect: IntArray
         compose.runOnUiThread {
-            bitmap = Bitmap.createBitmap(of.width + 2 * air, of.height + 2 * air, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(WALLPAPER)
-            canvas.save()
-            canvas.translate(air.toFloat(), air.toFloat())
-            of.draw(canvas)
-            canvas.restore()
+            of.getLocationOnScreen(location)
+            rect = intArrayOf(location[0], location[1], of.width, of.height)
         }
-        shots += name to bitmap
+        val screen = instrumentation.uiAutomation.takeScreenshot() ?: return
+        val left = (rect[0] - air).coerceAtLeast(0)
+        val top = (rect[1] - air).coerceAtLeast(0)
+        val right = (rect[0] + rect[2] + air).coerceAtMost(screen.width)
+        val bottom = (rect[1] + rect[3] + air).coerceAtMost(screen.height)
+        shots += name to Bitmap.createBitmap(screen, left, top, right - left, bottom - top)
     }
 
     /** The whole screen, for the config sheet. */
@@ -508,7 +604,7 @@ class MarketWidgetRenderTest {
         /** How often a case asks for a render before it is judged. */
         const val RENDERS = 2
 
-        /** A light wallpaper behind the widget in the captures. */
-        const val WALLPAPER = 0xFFEDE9E4.toInt()
+        /** The design canvas's grey behind the widget in the captures. */
+        const val WALLPAPER = 0xFFB4B8C1.toInt()
     }
 }

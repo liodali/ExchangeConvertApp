@@ -24,20 +24,26 @@ enum class WidgetType {
  * out by hand and looks the same on every platform.
  */
 enum class WidgetElement {
-    /** "EUR/USD" — the widget's identity, always shown. */
+    /** "EUR to USD" — the widget's identity, always shown. */
     PAIR,
-    /** The big number: how many [WidgetConfig.quote] one [WidgetConfig.base] buys. */
+    /**
+     * The big number: [WidgetConfig.baseAmount] of [WidgetConfig.base]
+     * converted into [WidgetConfig.quote] ("€41.07"), with its amount line
+     * ("1,000 CZK") under it.
+     */
     RATE,
-    /** Day-Δ chip against the previous close. */
+    /** Day change against the previous close: "0.10% ↑". */
     DAY_CHANGE,
+    /** The day of the last rate: "Dec 17". Rides the day change's line. */
+    DATE,
     /** The pair the other way round: "1 USD = 0.92 EUR". */
     INVERSE_RATE,
     /** Sparkline of the daily series over [WidgetConfig.chartRange]. */
     CHART,
-    /** Highest and lowest rate of the chart's range. */
+    /** Lowest and highest of the chart's range, in the widget's own amount. */
     PERIOD_HIGH_LOW,
     /**
-     * Quick amounts panel: four presets (1 / 10 / 100 / 1K) with each
+     * Quick amounts panel: four presets ([QUICK_AMOUNT_PRESETS]) with each
      * converted at the current rate — needs a wide cell.
      */
     QUICK_AMOUNTS,
@@ -46,6 +52,18 @@ enum class WidgetElement {
     /** Elements after the day-change chip are additions to the original look. */
     val isAppended: Boolean get() = ordinal > DAY_CHANGE.ordinal
 }
+
+/** The quick amounts panel's presets, in the widget's base currency. */
+val QUICK_AMOUNT_PRESETS: List<Double> = listOf(100.0, 500.0, 5_000.0, 10_000.0)
+
+/** The amounts the config sheet offers for the widget's own conversion. */
+val AMOUNT_PRESETS: List<Double> = listOf(1.0, 10.0, 100.0, DEFAULT_WIDGET_AMOUNT, 10_000.0)
+
+/** What a new widget converts: 1,000 of its base currency. */
+const val DEFAULT_WIDGET_AMOUNT: Double = 1_000.0
+
+/** The largest custom amount — anything bigger no longer reads in a widget. */
+const val MAX_WIDGET_AMOUNT: Double = 10_000_000.0
 
 /** What the single-market widget showed before it became configurable. */
 val DEFAULT_WIDGET_ELEMENTS: List<WidgetElement> = listOf(
@@ -86,10 +104,17 @@ data class WidgetConfig(
     /** Range of the [WidgetElement.CHART] / [WidgetElement.PERIOD_HIGH_LOW] series. */
     val chartRange: WidgetChartRange = WidgetChartRange.ONE_MONTH,
     /**
-     * Widget color theme — a [dali.hamza.shared.ui.theme.WidgetTheme]
-     * `stored` name; unknown names fall back to the default (graphite).
+     * How much of [base] the big number converts. `null` is a config
+     * stored before amounts existed — it reads as 1 ([baseAmount]), the
+     * unit rate it always showed.
      */
-    val theme: String = DEFAULT_WIDGET_THEME,
+    val amount: Double? = null,
+    /**
+     * Widget color theme — a [dali.hamza.shared.ui.theme.WidgetTheme]
+     * `stored` name. `null` is a config stored before themes existed, and
+     * an unknown name: both read as Graphite, the look they always had.
+     */
+    val theme: String? = null,
     /**
      * Forgotten from the app: the placed instance renders a dead "Removed"
      * state (providers cannot unplace widgets — the launcher must remove
@@ -110,6 +135,10 @@ data class WidgetConfig(
 ) {
     val pair: String get() = "$base/$quote"
 
+    /** The amount the widget converts — the stored one when it is usable, else 1. */
+    val baseAmount: Double
+        get() = amount?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+
     /** Grid pairs — custom when present, otherwise defaults to preferences. */
     val gridPairs: List<Pair<String, String>>
         get() = pairs.mapNotNull { raw ->
@@ -128,8 +157,12 @@ data class WidgetConfig(
         get() = WidgetElement.CHART in elements || WidgetElement.PERIOD_HIGH_LOW in elements
 }
 
-/** The widget color theme new widgets start from; unknown names fall back to it. */
-const val DEFAULT_WIDGET_THEME = "graphite"
+/**
+ * The widget color theme new widgets start from (the light lavender of the
+ * reference design). A config that stores no theme keeps the dark look it
+ * always had — see [WidgetConfig.theme].
+ */
+const val DEFAULT_WIDGET_THEME = "porcelain"
 
 /** One daily rate of a [WidgetSeries]. [day] is an ISO `yyyy-MM-dd`. */
 @Serializable

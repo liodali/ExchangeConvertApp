@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The market widget's light card (the reference design's Porcelain theme),
+     for the picker preview and the placeholder before the first render -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#C0D4FE" />
+    <corners android:radius="24dp" />
+</shape>

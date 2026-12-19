@@ -27,3 +27,10 @@ expect fun openLanguageSettings()
  * — the actual presents the restart confirmation itself.
  */
 expect fun applyLanguageOverride(tag: String?)
+
+/**
+ * The sign a currency is written with in [languageTag] — "€", "$", "₹" —
+ * or null when it has none of its own and goes by its code ("41.07 TND"),
+ * or is not a real ISO currency (XAU, BTC). Drives the widgets' money.
+ */
+expect fun currencySymbol(code: String, languageTag: String): String?

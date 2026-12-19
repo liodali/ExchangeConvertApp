@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="market_widget_card_label">Cotação de mercado · Cartão</string>
+    <string name="market_widget_card_label">Cotação de mercado</string>
     <string name="market_grid_widget_label">Mercados · Grelha</string>
     <string name="widget_cfg_element_high_low">Máximo / mínimo</string>
     <string name="widget_cfg_not_shown">Não apresentado neste tamanho: %1$s</string>

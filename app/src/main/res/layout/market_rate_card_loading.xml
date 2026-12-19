@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Card-look placeholder between placement and the first Glance render -->
+<!-- Placeholder between placement and the first Glance render: the light card -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card_bg">
+    android:background="@drawable/widget_card_porcelain_bg">
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:text="…"
-        android:textColor="#E5E2E1"
+        android:textColor="#050F2E"
         android:textSize="24sp" />
 </FrameLayout>
