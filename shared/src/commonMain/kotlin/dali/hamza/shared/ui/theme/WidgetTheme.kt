@@ -6,8 +6,8 @@ import dali.hamza.shared.domain.models.DEFAULT_WIDGET_THEME
 /**
  * Color themes for the home-screen widgets — one row per pick in the
  * config sheet ("Theme"), stored in `WidgetConfig.theme` by [stored] name.
- * A config that stores none (it predates themes) reads as [GRAPHITE], the
- * classic dark look; new widgets start from [PORCELAIN].
+ * New widgets start from [GRAPHITE], the classic dark look, and a config
+ * that stores none (it predates themes) reads as it too.
  */
 data class WidgetTheme(
     val stored: String,
@@ -32,7 +32,7 @@ data class WidgetTheme(
     val chartFill: Color,
 ) {
     companion object {
-        /** The classic dark look every widget had before themes. */
+        /** The classic dark look — the default. */
         val GRAPHITE = WidgetTheme(
             stored = "graphite",
             label = "Graphite",
@@ -95,7 +95,7 @@ data class WidgetTheme(
             chartFill = Color(0x664F86E0),
         )
 
-        val entries = listOf(PORCELAIN, GRAPHITE, MINT, INK)
+        val entries = listOf(GRAPHITE, PORCELAIN, MINT, INK)
 
         const val DEFAULT_NAME = DEFAULT_WIDGET_THEME
 

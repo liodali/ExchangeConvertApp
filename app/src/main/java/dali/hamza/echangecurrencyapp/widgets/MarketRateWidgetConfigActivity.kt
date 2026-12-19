@@ -224,7 +224,7 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
                     suggested = suggestions,
                     elements = if (isSingleMarket) {
                         ElementsSetup(
-                            // a widget that stored no theme keeps the dark look; a new one starts light
+                            // the widget's stored theme; a new widget starts from the dark look
                             initialTheme = WidgetTheme.fromStored(existing?.theme).stored,
                             cell = cell,
                             initialElements = existing?.elements ?: DEFAULT_WIDGET_ELEMENTS,

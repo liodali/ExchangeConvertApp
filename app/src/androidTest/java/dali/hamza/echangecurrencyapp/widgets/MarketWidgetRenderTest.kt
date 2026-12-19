@@ -194,7 +194,7 @@ class MarketWidgetRenderTest {
         render("card-chart-no-series", listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.CHART), 150, 150, series = null)
 
     @Test
-    fun aWidgetThatStoredNoThemeKeepsTheDarkLook() = render("card-graphite", DEFAULT_WIDGET_ELEMENTS, 110, 110, theme = "graphite")
+    fun theLightThemeIsStillAPick() = render("card-porcelain", withChart, 130, 204, theme = "porcelain")
 
     @Test
     fun aWidgetThatStoredNoAmountConvertsOne() = render("card-unit", DEFAULT_WIDGET_ELEMENTS, 110, 110, amount = null)

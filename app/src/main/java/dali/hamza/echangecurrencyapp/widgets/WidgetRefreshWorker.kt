@@ -1,7 +1,11 @@
 package dali.hamza.echangecurrencyapp.widgets
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -10,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dali.hamza.shared.data.widgets.WidgetsRepository
+import io.github.aakira.napier.Napier
 import org.koin.mp.KoinPlatform
 import java.util.concurrent.TimeUnit
 
@@ -54,8 +59,54 @@ object WidgetRefreshScheduler {
 }
 
 /**
+ * Every widget kind, by its receiver. The manifest is the source of truth
+ * for which instances belong to which widget — `getGlanceIds(WidgetClass)`
+ * is not: Glance resolves it from a persisted "receiver → widget class
+ * name" map, and in release builds those names are R8's.
+ */
+internal object WidgetKinds {
+
+    private const val TAG = "WidgetKinds"
+
+    private val receivers: List<Class<out GlanceAppWidgetReceiver>> = listOf(
+        MarketRateCardWidgetReceiver::class.java,
+        MarketGridWidgetReceiver::class.java,
+        QuickConvertWidgetReceiver::class.java,
+        GoldWidgetReceiver::class.java,
+    )
+
+    /** Each kind with the ids of its placed instances. */
+    fun instances(context: Context): List<Pair<GlanceAppWidget, IntArray>> {
+        val manager = AppWidgetManager.getInstance(context)
+        return receivers.map { receiver ->
+            // the receiver's own widget, as the manifest pairs them
+            val widget = receiver.getDeclaredConstructor().newInstance().glanceAppWidget
+            widget to manager.getAppWidgetIds(ComponentName(context, receiver))
+        }
+    }
+
+    /** Whether any widget is placed. */
+    fun hasInstances(context: Context): Boolean = instances(context).any { it.second.isNotEmpty() }
+
+    /** Re-render every placed instance with its own widget; one failing instance never stops the rest. */
+    suspend fun renderAll(context: Context) {
+        val glanceManager = GlanceAppWidgetManager(context)
+        instances(context).forEach { (widget, ids) ->
+            ids.forEach { id ->
+                runCatching { widget.update(context, glanceManager.getGlanceIdBy(id)) }.onFailure { error ->
+                    Napier.w(tag = TAG, throwable = error) {
+                        "render of ${widget.javaClass.simpleName} on instance $id failed"
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * One pass: shared [WidgetsRepository.refreshSnapshots] (one live-rates call
- * per distinct base), then re-render every placed widget instance.
+ * per distinct base), then re-render every placed widget instance with its
+ * own widget ([WidgetKinds]).
  */
 class MarketRateWidgetUpdateWorker(
     context: Context,
@@ -68,20 +119,7 @@ class MarketRateWidgetUpdateWorker(
             ?: return Result.failure()
         return runCatching {
             repository.refreshSnapshots()
-            val manager = GlanceAppWidgetManager(applicationContext)
-            // every widget look shares the refresh pass
-            for (widget in listOf(
-                MarketRateCardWidget(),
-                MarketGridWidget(),
-                QuickConvertWidget(),
-                GoldWidget(),
-            )) {
-                runCatching {
-                    manager.getGlanceIds(widget.javaClass).forEach { glanceId ->
-                        widget.update(applicationContext, glanceId)
-                    }
-                }
-            }
+            WidgetKinds.renderAll(applicationContext)
             Result.success()
         }.getOrElse { Result.retry() }
     }

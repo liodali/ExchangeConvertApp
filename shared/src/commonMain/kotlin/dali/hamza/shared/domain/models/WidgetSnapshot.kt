@@ -158,11 +158,12 @@ data class WidgetConfig(
 }
 
 /**
- * The widget color theme new widgets start from (the light lavender of the
- * reference design). A config that stores no theme keeps the dark look it
- * always had — see [WidgetConfig.theme].
+ * The widget color theme new widgets start from: Graphite, the dark look.
+ * The sheet's Theme row switches a widget's theme at any time (Porcelain,
+ * Mint, Ink). A config that stores no theme reads as Graphite too — see
+ * [WidgetConfig.theme].
  */
-const val DEFAULT_WIDGET_THEME = "porcelain"
+const val DEFAULT_WIDGET_THEME = "graphite"
 
 /** One daily rate of a [WidgetSeries]. [day] is an ISO `yyyy-MM-dd`. */
 @Serializable

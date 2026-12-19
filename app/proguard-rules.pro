@@ -9,6 +9,15 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
+# --- Glance widgets --------------------------------------------------------
+# Glance keeps a map of "receiver -> widget class canonical name" in a
+# DataStore that outlives app updates, and resolves a widget's instances by
+# that name (GlanceAppWidgetManager.getGlanceIds). R8 renames these classes
+# differently in every build, so after an update a stale entry could point one
+# widget at another widget's instances (a Quick Convert widget turned into
+# the grid). Their names are part of that persisted state: keep them.
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidget
+
 # --- kotlinx.serialization --------------------------------------------------
 # Official rules from the kotlinx.serialization README. The compiler plugin
 # generates serializers it references directly (usually safe under R8), but

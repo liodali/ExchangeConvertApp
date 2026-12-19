@@ -7,16 +7,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * A widget's theme by its stored name: new widgets start from the light
- * Porcelain of the reference design; a config that stores none — it
- * predates themes — keeps the dark look it always had.
+ * A widget's theme by its stored name: new widgets start from the dark
+ * look; a config that stores none — it predates themes — reads as it too.
  */
 class WidgetThemeTest {
 
     @Test
-    fun newWidgetsStartFromPorcelain() {
+    fun newWidgetsStartFromTheDarkLook() {
+        assertEquals(WidgetTheme.GRAPHITE, WidgetTheme.fromStored(WidgetTheme.DEFAULT_NAME))
+        assertEquals("graphite", WidgetTheme.DEFAULT_NAME)
+        // the light one stays a pick away
         assertEquals(WidgetTheme.PORCELAIN, WidgetTheme.fromStored("porcelain"))
-        assertEquals("porcelain", WidgetTheme.DEFAULT_NAME)
     }
 
     @Test

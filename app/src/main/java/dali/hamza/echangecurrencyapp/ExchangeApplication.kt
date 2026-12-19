@@ -94,12 +94,8 @@ class ExchangeApplication : Application() {
         // covers the zero-config grid too (it stores no config).
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             runCatching {
-                val manager = androidx.glance.appwidget.GlanceAppWidgetManager(this@ExchangeApplication)
-                val hasInstances = listOf(
-                    dali.hamza.echangecurrencyapp.widgets.MarketRateCardWidget(),
-                    dali.hamza.echangecurrencyapp.widgets.MarketGridWidget(),
-                    dali.hamza.echangecurrencyapp.widgets.QuickConvertWidget(),
-                ).any { widget -> manager.getGlanceIds(widget.javaClass).isNotEmpty() }
+                // the manifest's receivers, not Glance's name map (see WidgetKinds)
+                val hasInstances = dali.hamza.echangecurrencyapp.widgets.WidgetKinds.hasInstances(this@ExchangeApplication)
                 val store = GlobalContext.get().get<WidgetSnapshotStore>()
                 val hasWidgets = hasInstances || store.readConfigs().isNotEmpty()
                 dali.hamza.echangecurrencyapp.widgets.WidgetRefreshScheduler.update(this@ExchangeApplication, hasWidgets)
