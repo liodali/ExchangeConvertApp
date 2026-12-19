@@ -19,7 +19,7 @@
     <string name="widget_cfg_size_large">كبير</string>
     <string name="widget_cfg_add_home">إضافة إلى الشاشة الرئيسية</string>
     <string name="widget_cfg_pin_unsupported">لا يمكن لشاشة البدء إضافة الأدوات من داخل التطبيق. اضغط مطوّلًا على الشاشة الرئيسية ثم افتح الأدوات واختر أداة Dinarly.</string>
-    <string name="widget_cfg_size_fixed_hint">المتوسط والكبير أدوات منفصلة في قائمة أدوات شاشة البدء.</string>
+    <string name="widget_cfg_size_fixed_hint">اسحب حواف الأداة على الشاشة الرئيسية لتغيير حجمها في أي وقت.</string>
     <string name="widget_cfg_elements">العناصر</string>
     <string name="widget_cfg_element_rate">المبلغ المحوّل</string>
     <string name="widget_cfg_element_day_change">التغير اليومي</string>

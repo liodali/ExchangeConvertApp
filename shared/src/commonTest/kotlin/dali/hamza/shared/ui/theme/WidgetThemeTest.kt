@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 /**
  * A widget's theme by its stored name: new widgets start from the dark
  * look; a config that stores none — it predates themes — reads as it too.
+ * The picks are the app's own palettes, drawn from the same tokens.
  */
 class WidgetThemeTest {
 
@@ -17,7 +18,7 @@ class WidgetThemeTest {
         assertEquals(WidgetTheme.GRAPHITE, WidgetTheme.fromStored(WidgetTheme.DEFAULT_NAME))
         assertEquals("graphite", WidgetTheme.DEFAULT_NAME)
         // the light one stays a pick away
-        assertEquals(WidgetTheme.PORCELAIN, WidgetTheme.fromStored("porcelain"))
+        assertEquals(WidgetTheme.LIGHT, WidgetTheme.fromStored("light"))
     }
 
     @Test
@@ -35,14 +36,24 @@ class WidgetThemeTest {
     }
 
     @Test
-    fun thePorcelainValuesAreTheReferenceDesigns() {
-        val theme = WidgetTheme.PORCELAIN
-        fun argb(color: Color): Long = color.toArgb().toLong() and 0xFFFFFFFFL
+    fun theRetiredBespokeNamesMigrateToAnAppPalette() {
+        assertEquals(WidgetTheme.LIGHT, WidgetTheme.fromStored("porcelain"))
+        assertEquals(WidgetTheme.FOREST, WidgetTheme.fromStored("mint"))
+        assertEquals(WidgetTheme.DINARLY, WidgetTheme.fromStored("ink"))
+    }
 
-        assertEquals(0xFFC0D4FE, argb(theme.surface))
-        assertEquals(0xFFA7C5FD, argb(theme.panel))
-        assertEquals(0xFF050F2E, argb(theme.textPrimary))
-        assertEquals(0xFF142F78, argb(theme.accent))
-        assertTrue(theme.chartFill.alpha < 1f, "the fill fades out under the line")
+    @Test
+    fun thePaletteThemesAreTheAppsOwnTokens() {
+        fun argb(color: Color): Long = color.toArgb().toLong() and 0xFFFFFFFFL
+        val dinarly = WidgetTheme.DINARLY
+        assertEquals(argb(SovereignDarkPalette.card), argb(dinarly.surface))
+        assertEquals(argb(SovereignDarkPalette.cardAlt), argb(dinarly.panel))
+        assertEquals(argb(SovereignDarkPalette.textPrimary), argb(dinarly.textPrimary))
+        assertEquals(argb(SovereignDarkPalette.green), argb(dinarly.accent))
+        assertEquals(argb(SovereignDarkPalette.error), argb(dinarly.negative))
+        assertTrue(dinarly.chartFill.alpha < 1f, "the fill fades out under the line")
+        // the light look is the Sovereign-light card with the deep-green accent
+        assertEquals(argb(SovereignLightPalette.card), argb(WidgetTheme.LIGHT.surface))
+        assertEquals(argb(SovereignLightPalette.green), argb(WidgetTheme.LIGHT.accent))
     }
 }

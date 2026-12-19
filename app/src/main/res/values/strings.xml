@@ -216,7 +216,7 @@
     <string name="widget_cfg_size_large">Large</string>
     <string name="widget_cfg_add_home">Add to home screen</string>
     <string name="widget_cfg_pin_unsupported">Your launcher can\'t add widgets from inside an app. Long-press the home screen, open Widgets and pick a Dinarly widget.</string>
-    <string name="widget_cfg_size_fixed_hint">Medium and Large are separate widgets in your launcher\'s widget list.</string>
+    <string name="widget_cfg_size_fixed_hint">Drag the widget\'s edges on the home screen to resize it any time.</string>
     <!-- Configurable market widget (plans/widgets-dynamic.md): the sheet's Elements section -->
     <string name="widget_cfg_elements">Elements</string>
     <string name="widget_cfg_element_rate">Converted amount</string>

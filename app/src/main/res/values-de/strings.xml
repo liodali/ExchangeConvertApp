@@ -18,7 +18,7 @@
     <string name="widget_cfg_size_large">Groß</string>
     <string name="widget_cfg_add_home">Zum Startbildschirm hinzufügen</string>
     <string name="widget_cfg_pin_unsupported">Dein Launcher kann Widgets nicht aus einer App heraus hinzufügen. Halte den Startbildschirm gedrückt, öffne Widgets und wähle ein Dinarly-Widget.</string>
-    <string name="widget_cfg_size_fixed_hint">Mittel und Groß sind eigene Widgets in der Widget-Liste deines Launchers.</string>
+    <string name="widget_cfg_size_fixed_hint">Ziehe an den Rändern des Widgets auf dem Startbildschirm, um es jederzeit anzupassen.</string>
     <string name="widget_cfg_elements">Elemente</string>
     <string name="widget_cfg_element_rate">Umgerechneter Betrag</string>
     <string name="widget_cfg_element_day_change">Tagesänderung</string>

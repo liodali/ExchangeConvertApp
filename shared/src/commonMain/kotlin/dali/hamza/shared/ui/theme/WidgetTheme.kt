@@ -6,8 +6,13 @@ import dali.hamza.shared.domain.models.DEFAULT_WIDGET_THEME
 /**
  * Color themes for the home-screen widgets — one row per pick in the
  * config sheet ("Theme"), stored in `WidgetConfig.theme` by [stored] name.
- * New widgets start from [GRAPHITE], the classic dark look, and a config
- * that stores none (it predates themes) reads as it too.
+ *
+ * The picks are the app's own appearance palettes (Account → Appearance):
+ * Dinarly, Summer, Orchid and Forest in their dark form, plus a Light look.
+ * Each is derived from the same [LedgerPalette] tokens the app draws with,
+ * so a widget reads like the app in that palette. New widgets start from
+ * [GRAPHITE], the classic dark look, and a config that stores none (it
+ * predates themes) reads as it too.
  */
 data class WidgetTheme(
     val stored: String,
@@ -47,59 +52,45 @@ data class WidgetTheme(
             chartFill = Color(0x594EDEA3),
         )
 
-        /**
-         * The reference design's card — light cornflower blue, navy ink
-         * and a navy chart line. Every value was sampled from the design.
-         */
-        val PORCELAIN = WidgetTheme(
-            stored = "porcelain",
-            label = "Porcelain",
-            surface = Color(0xFFC0D4FE),
-            panel = Color(0xFFA7C5FD),
-            control = Color(0xFFD3E1FF),
-            textPrimary = Color(0xFF050F2E),
-            textSecondary = Color(0xFF273860),
-            textMuted = Color(0xFF44557F),
-            accent = Color(0xFF142F78),
-            negative = Color(0xFFB3261E),
-            chartFill = Color(0x8C3D5BD9),
-        )
+        /** The app's palettes, as widgets — same tokens the app draws with. */
+        val DINARLY = fromPalette("dinarly", "Dinarly", SovereignDarkPalette)
+        val SUMMER = fromPalette("summer", "Summer", SummerDarkPalette)
+        val ORCHID = fromPalette("orchid", "Orchid", OrchidDarkPalette)
+        val FOREST = fromPalette("forest", "Forest", ForestDarkPalette)
 
-        /** Light green. */
-        val MINT = WidgetTheme(
-            stored = "mint",
-            label = "Mint",
-            surface = Color(0xFFDEF1E7),
-            panel = Color(0xFFC9E6D8),
-            control = Color(0xFFECF8F1),
-            textPrimary = Color(0xFF0E3527),
-            textSecondary = Color(0xFF3D6A56),
-            textMuted = Color(0xFF5F8874),
-            accent = Color(0xFF0B7A55),
-            negative = Color(0xFFB3261E),
-            chartFill = Color(0x4D0B7A55),
-        )
+        /** The light look — Sovereign-light neutrals with the deep-green accent. */
+        val LIGHT = fromPalette("light", "Light", SovereignLightPalette)
 
-        /** Deep navy dark. */
-        val INK = WidgetTheme(
-            stored = "ink",
-            label = "Ink",
-            surface = Color(0xFF121B2F),
-            panel = Color(0xFF1C2A49),
-            control = Color(0xFF233459),
-            textPrimary = Color(0xFFE8EDFA),
-            textSecondary = Color(0xFFB9C4E4),
-            textMuted = Color(0xFF8E9DC6),
-            accent = Color(0xFF7FB2FF),
-            negative = Color(0xFFFF9E94),
-            chartFill = Color(0x664F86E0),
-        )
-
-        val entries = listOf(GRAPHITE, PORCELAIN, MINT, INK)
+        val entries = listOf(GRAPHITE, DINARLY, SUMMER, ORCHID, FOREST, LIGHT)
 
         const val DEFAULT_NAME = DEFAULT_WIDGET_THEME
 
-        fun fromStored(value: String?): WidgetTheme =
-            entries.firstOrNull { it.stored == value } ?: GRAPHITE
+        /**
+         * A widget's theme by its stored name. The retired bespoke names
+         * (Porcelain / Mint / Ink) migrate to the nearest app palette so a
+         * placed widget keeps a sensible look instead of resetting.
+         */
+        fun fromStored(value: String?): WidgetTheme = when (value) {
+            null, "" -> GRAPHITE
+            "porcelain" -> LIGHT
+            "mint" -> FOREST
+            "ink" -> DINARLY
+            else -> entries.firstOrNull { it.stored == value } ?: GRAPHITE
+        }
+
+        /** One app palette as a widget theme: its card layers, text and accent. */
+        private fun fromPalette(stored: String, label: String, p: LedgerPalette): WidgetTheme = WidgetTheme(
+            stored = stored,
+            label = label,
+            surface = p.card,
+            panel = p.cardAlt,
+            control = p.cardHigh,
+            textPrimary = p.textPrimary,
+            textSecondary = p.textSecondary,
+            textMuted = p.textMuted,
+            accent = p.green,
+            negative = p.error,
+            chartFill = p.green.copy(alpha = 0.35f),
+        )
     }
 }

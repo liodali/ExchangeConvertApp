@@ -159,9 +159,9 @@ data class WidgetConfig(
 
 /**
  * The widget color theme new widgets start from: Graphite, the dark look.
- * The sheet's Theme row switches a widget's theme at any time (Porcelain,
- * Mint, Ink). A config that stores no theme reads as Graphite too — see
- * [WidgetConfig.theme].
+ * The sheet's Theme row switches a widget's theme at any time — the app's
+ * palettes (Dinarly, Summer, Orchid, Forest) and a Light look. A config
+ * that stores no theme reads as Graphite too — see [WidgetConfig.theme].
  */
 const val DEFAULT_WIDGET_THEME = "graphite"
 

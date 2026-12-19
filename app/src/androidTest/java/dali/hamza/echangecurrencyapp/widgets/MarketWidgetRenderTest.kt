@@ -42,7 +42,9 @@ import dali.hamza.shared.domain.models.WidgetChartRange
 import dali.hamza.shared.domain.models.WidgetConfig
 import dali.hamza.shared.domain.models.WidgetElement
 import dali.hamza.shared.domain.models.WidgetLabels
+import dali.hamza.shared.domain.models.WidgetLayout
 import dali.hamza.shared.domain.models.WidgetSeries
+import dali.hamza.shared.domain.models.WidgetSizeClass
 import dali.hamza.shared.domain.models.WidgetSeriesPoint
 import dali.hamza.shared.domain.models.WidgetSnapshot
 import dali.hamza.shared.platform.currencySymbol
@@ -196,10 +198,43 @@ class MarketWidgetRenderTest {
         render("card-chart-no-series", listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.CHART), 150, 150, series = null)
 
     @Test
-    fun theLightThemeIsStillAPick() = render("card-porcelain", withChart, 130, 204, theme = "porcelain")
+    fun theLightThemeIsStillAPick() = render("card-light", withChart, 130, 204, theme = "light")
 
     @Test
     fun aWidgetThatStoredNoAmountConvertsOne() = render("card-unit", DEFAULT_WIDGET_ELEMENTS, 110, 110, amount = null)
+
+    @Test
+    fun resizingAnUntouchedSmallWidgetToLargeGrowsItsElements() {
+        val id = bind(DEFAULT_WIDGET_ELEMENTS)
+        val manager = AppWidgetManager.getInstance(context)
+        val repository = KoinPlatform.getKoin().get<WidgetsRepository>()
+        // report the Small cell first (placement), then drag the cell to Large
+        manager.updateAppWidgetOptions(id, cell(130, 150))
+        SystemClock.sleep(600)
+        manager.updateAppWidgetOptions(id, cell(250, 400))
+        val want = WidgetLayout.defaultElementsFor(WidgetSizeClass.LARGE).toSet()
+        val deadline = SystemClock.uptimeMillis() + 8_000
+        var grown = false
+        while (SystemClock.uptimeMillis() < deadline) {
+            grown = repository.configs().single { it.id == id.toString() }.effectiveElements.toSet() == want
+            if (grown) break
+            SystemClock.sleep(200)
+        }
+        assertTrue("a Small card dragged to Large takes the Large defaults", grown)
+    }
+
+    @Test
+    fun resizingKeepsASelectionTheUserCustomised() {
+        val custom = listOf(WidgetElement.PAIR, WidgetElement.RATE, WidgetElement.DAY_CHANGE, WidgetElement.CHART)
+        val id = bind(custom)
+        val manager = AppWidgetManager.getInstance(context)
+        val repository = KoinPlatform.getKoin().get<WidgetsRepository>()
+        SystemClock.sleep(600)
+        manager.updateAppWidgetOptions(id, cell(250, 400))
+        SystemClock.sleep(1_500)
+        val config = repository.configs().single { it.id == id.toString() }
+        assertEquals("a customised selection is the user's — resizing leaves it", custom.toSet(), config.effectiveElements.toSet())
+    }
 
     @Test
     fun aRunningWidgetFollowsTheStoreWithoutBeingAskedToRender() {

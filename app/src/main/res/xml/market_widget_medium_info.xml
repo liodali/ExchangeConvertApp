@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Market widget, Medium: 4×2, not resizable — Medium and Large are their own entries -->
+<!-- Market widget, Medium: 4×2 to start, freely resizable — drag it and it
+     re-lays out as the Small / Large card -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"
@@ -8,8 +9,8 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/market_rate_card_loading"
     android:configure="dali.hamza.echangecurrencyapp.widgets.MarketRateWidgetConfigActivity"
-    android:previewLayout="@layout/market_widget_medium_preview"
+    android:previewImage="@drawable/widget_preview_market_medium"
     android:description="@string/market_widget_medium_description"
-    android:resizeMode="none"
+    android:resizeMode="horizontal|vertical"
     android:widgetFeatures="reconfigurable"
     android:widgetCategory="home_screen" />

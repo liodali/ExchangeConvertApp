@@ -456,7 +456,12 @@ private fun MarketRateContent(repository: WidgetsRepository?, appWidgetId: Int) 
 private fun MarketBody(render: MarketRender) {
     val plan = render.plan ?: return
     when (plan.sizeClass) {
-        WidgetSizeClass.SMALL -> Column(modifier = GlanceModifier.fillMaxSize()) {
+        WidgetSizeClass.SMALL -> Column(
+            modifier = GlanceModifier.fillMaxSize(),
+            // without a chart to fill the cell, sit the block in the middle so
+            // the card uses its full size instead of leaving a strip at the bottom
+            verticalAlignment = if (plan.hasChart) Alignment.Top else Alignment.CenterVertically,
+        ) {
             TextsColumn(render, plan)
             UnderTheTexts(render, plan)
         }

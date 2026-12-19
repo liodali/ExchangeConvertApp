@@ -8,6 +8,6 @@
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/market_rate_card_loading"
     android:configure="dali.hamza.echangecurrencyapp.widgets.MarketRateWidgetConfigActivity"
-    android:previewLayout="@layout/quick_convert_preview"
+    android:previewImage="@drawable/widget_preview_quick"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

@@ -7,7 +7,6 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/market_rate_card_loading"
-    android:previewImage="@drawable/widget_grid_preview"
-    android:previewLayout="@layout/market_grid_preview"
+    android:previewImage="@drawable/widget_preview_grid"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

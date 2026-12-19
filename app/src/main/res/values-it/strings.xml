@@ -18,7 +18,7 @@
     <string name="widget_cfg_size_large">Grande</string>
     <string name="widget_cfg_add_home">Aggiungi alla schermata Home</string>
     <string name="widget_cfg_pin_unsupported">Il tuo launcher non può aggiungere widget dall\'interno di un\'app. Tieni premuta la schermata Home, apri Widget e scegli un widget Dinarly.</string>
-    <string name="widget_cfg_size_fixed_hint">Medio e Grande sono widget separati nell\'elenco widget del tuo launcher.</string>
+    <string name="widget_cfg_size_fixed_hint">Trascina i bordi del widget nella schermata home per ridimensionarlo in qualsiasi momento.</string>
     <string name="widget_cfg_elements">Elementi</string>
     <string name="widget_cfg_element_rate">Importo convertito</string>
     <string name="widget_cfg_element_day_change">Variazione giornaliera</string>

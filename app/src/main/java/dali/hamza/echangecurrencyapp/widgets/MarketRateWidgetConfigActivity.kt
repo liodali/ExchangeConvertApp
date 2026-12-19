@@ -160,22 +160,38 @@ class MarketRateWidgetConfigActivity : ComponentActivity() {
         } else {
             AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider?.className.orEmpty()
         }
-        // the market widget comes in three sizes, each its own picker entry
-        val placedSize = WidgetSizeOption.ofProvider(providerClass)
+        // the market widget comes in three sizes, each its own picker entry;
+        // it is resizable, so a placed one reflects the cell it actually occupies
+        val entrySize = WidgetSizeOption.ofProvider(providerClass)
+        // the launcher's real cell, when it reports one; a widget placed without
+        // options yet (some hosts) keeps its entry's nominal size
+        val options = if (designing) null else AppWidgetManager.getInstance(this).getAppWidgetOptions(appWidgetId)
+        val reported = options != null && (
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) > 0 ||
+                !options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, android.util.SizeF::class.java).isNullOrEmpty()
+            )
+        val launcherCell = if (reported) smallestWidgetSize(options!!) else null
+        val placedSize = entrySize?.let { entry ->
+            launcherCell?.let { c ->
+                WidgetSizeOption.ofSizeClass(
+                    WidgetLayout.sizeClassOf(
+                        widthDp = c.width.value.roundToInt(),
+                        contentHeightDp = c.height.value.roundToInt() - 2 * WidgetLayout.PADDING_VERTICAL_DP,
+                    ),
+                )
+            } ?: entry
+        }
         // gold widgets get their own config surface: XAU base is fixed, the
         // user picks the display FIAT and the mass unit (g/oz/kg, oz default)
         val isGold = providerClass.endsWith("GoldWidgetReceiver")
         val glanceManager = GlanceAppWidgetManager(this)
         val glanceId by lazy { glanceManager.getGlanceIdBy(appWidgetId) }
-        // the cell the sheet previews: the launcher's for a placed widget
-        // (fallback: its entry's nominal cell)
+        // the cell the sheet previews: the launcher's real cell for a placed
+        // widget, the chosen size's nominal cell in the designer
         val cell = if (designing) {
             WidgetSizeOption.SMALL.nominal
         } else {
-            smallestWidgetSize(AppWidgetManager.getInstance(this).getAppWidgetOptions(appWidgetId))
-                .takeIf { placedSize == null }
-                ?: placedSize?.nominal
-                ?: DpSize(WidgetLayout.SMALL_CELL_DP.dp, WidgetLayout.SMALL_CELL_DP.dp)
+            launcherCell ?: entrySize?.nominal ?: DpSize(WidgetLayout.SMALL_CELL_DP.dp, WidgetLayout.SMALL_CELL_DP.dp)
         }
         val codes = CurrenciesCatalog.currencies.map { it.name }
         // quick-select: existing widget pairs + Account market preferences
@@ -807,8 +823,8 @@ private fun ElementsSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Size and theme first — what the widget is, before what it says.
         // In the designer the size picks the entry the launcher is asked to
-        // add; a picker entry's size is fixed, and the other sizes are their
-        // own entries.
+        // add; a placed widget shows the size it currently occupies and is
+        // resized on the home screen, not here.
         SectionLabel(stringResource(R.string.widget_cfg_size))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -832,7 +848,10 @@ private fun ElementsSection(
             )
         }
         SectionLabel(stringResource(R.string.widget_cfg_theme))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             WidgetTheme.entries.forEach { candidate ->
                 val chosen = candidate.stored == selectedTheme.stored
                 Surface(
@@ -1031,7 +1050,10 @@ private fun PreviewBody(
     modifier: Modifier,
 ) {
     when (plan.sizeClass) {
-        WidgetSizeClass.SMALL -> Column(modifier) {
+        WidgetSizeClass.SMALL -> Column(
+            modifier,
+            verticalArrangement = if (plan.hasChart) Arrangement.Top else Arrangement.Center,
+        ) {
             PreviewTexts(plan, data, words, theme, scale)
             PreviewUnderTheTexts(plan, data, words, theme, scale)
         }
