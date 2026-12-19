@@ -1,6 +1,6 @@
 # Google Play release pipeline
 
-`app-v*` tag → GitHub Actions → **signed release AAB** → **internal testing track**.
+`app-v*` tag → GitHub Actions → **signed release AAB** → **internal testing track** — and the **same build as an installable APK** on the tag's GitHub release (`Dinarly-<version>[-staging]-build-<n>.apk`).
 
 - Workflow: [`.github/workflows/android-release.yml`](../.github/workflows/android-release.yml)
 - Store identity: `com.sovereignledger.app` · display name **Dinarly**
@@ -158,6 +158,22 @@ Internal testing and internal app sharing are separate Play channels. Upload
 the AAB in **Play Console → Release → Internal app sharing** to get the
 latter link, then set it (not a secret — anyone with the URL can share it):
 
+### Direct install — the APK on the GitHub release
+
+Every tag run builds the **APK in the same Gradle invocation as the AAB**
+(same compiled, minified code, signed with the upload key) and attaches it
+to the tag's GitHub release as `Dinarly-<version>[-staging]-build-<n>.apk`.
+Download it on the phone and open it — no Play Store, no opt-in, no waiting
+for a track to serve the build. The AAB is **not** attached any more: it is
+a store container Android cannot install, so as a release asset it was only
+ever a dead download.
+
+- The APK is signed with the **upload key**. If the listing uses Play App
+  Signing, Play-delivered builds carry a different key and Android rejects
+  the APK over them ("App not installed") — uninstall Dinarly first, then
+  install the APK. Going back to a Play build needs another uninstall.
+- The repo is public, so the APK is downloadable by anyone, as the AAB was.
+
 ```bash
 gh variable set PLAY_APP_SHARING_URL --body '<link-from-play-console>' \
   -R liodali/ExchangeConvertApp
@@ -226,10 +242,10 @@ Play warning.
 ## Notes
 
 - Debug builds install as `com.sovereignledger.app.debug` (separate from release).
-- The AAB artifact is attached to every workflow run even without Play secrets.
+- On a tag run the installable APK (and the R8 mapping) is attached to the
+  GitHub release even without Play secrets; the AAB goes to Play only.
 - When the Play upload runs, an upload or rollout failure fails the workflow
-  and prevents publication of the GitHub release. The AAB remains available
-  as a workflow artifact for inspection.
+  and prevents publication of the GitHub release.
 - Before building for a Play upload, the workflow reads all Play tracks and
   requires the new version code to exceed the highest current code by 1–3.
   Equal, lower, and larger jumps fail, as do authentication/API errors.

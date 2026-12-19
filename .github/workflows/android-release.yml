@@ -1,7 +1,9 @@
 name: Android Release
 
 # Play Store pipeline — tag `app-v*` (matching version.xcconfig) →
-#   signed release AAB → Google Play internal testing track.
+#   signed release AAB → Google Play internal testing track, and the same
+#   build as an installable APK on the GitHub release (an AAB cannot be
+#   installed from a download link; the APK can).
 #
 # Required repository secrets (see docs/play-release.md):
 #   ANDROID_KEYSTORE_BASE64   — base64 of the release .jks keystore
@@ -36,7 +38,7 @@ jobs:
     # so a fork run could only produce an unsigned artifact. Skip forks
     # entirely (also saves the fork owner's Actions minutes).
     if: github.repository == 'liodali/ExchangeConvertApp'
-    name: Build & upload AAB
+    name: Build AAB + APK, upload to Play
     runs-on: ubuntu-latest
     # GITHUB_TOKEN: only the publish step needs it, to create the GitHub
     # release. The repository default is read-only, which made that step 403
@@ -119,7 +121,11 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             VERSION_ARGS+=(--tag "$GITHUB_REF_NAME")
           fi
-          python3 script/app-version.py "${VERSION_ARGS[@]}" >> "$GITHUB_ENV"
+          # the step's own shell needs the values too (for the asset name),
+          # not only the steps after it
+          VERSION_ENV="$(python3 script/app-version.py "${VERSION_ARGS[@]}" --format android-env)"
+          printf '%s\n' "$VERSION_ENV" >> "$GITHUB_ENV"
+          eval "$VERSION_ENV"
           if ! [[ "$PLAY_PRIORITY" =~ ^[0-5]$ ]]; then
             echo "::error::in_app_update_priority must be 0–5 (got '$PLAY_PRIORITY')"
             exit 1
@@ -134,13 +140,17 @@ jobs:
             HOST_SECRET=EXCHANGE_SERVER_HOST_STG
             echo "APP_VARIANT=staging" >> "$GITHUB_ENV"
             echo "AAB_PATH=app/build/outputs/bundle/staging/app-staging.aab" >> "$GITHUB_ENV"
+            echo "APK_PATH=app/build/outputs/apk/staging/app-staging.apk" >> "$GITHUB_ENV"
             echo "MAPPING_PATH=app/build/outputs/mapping/staging/mapping.txt" >> "$GITHUB_ENV"
+            echo "RELEASE_ASSET=Dinarly-${VERSION_NAME}-staging-build-${VERSION_CODE}.apk" >> "$GITHUB_ENV"
           else
             SERVER_HOST="${PRODUCTION_SERVER_HOST:-}"
             HOST_SECRET=EXCHANGE_SERVER_HOST
             echo "APP_VARIANT=release" >> "$GITHUB_ENV"
             echo "AAB_PATH=app/build/outputs/bundle/release/app-release.aab" >> "$GITHUB_ENV"
+            echo "APK_PATH=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
             echo "MAPPING_PATH=app/build/outputs/mapping/release/mapping.txt" >> "$GITHUB_ENV"
+            echo "RELEASE_ASSET=Dinarly-${VERSION_NAME}-build-${VERSION_CODE}.apk" >> "$GITHUB_ENV"
           fi
           if [[ -z "$SERVER_HOST" ]]; then
             echo "::error::Missing repository secret $HOST_SECRET; refusing to use a fallback."
@@ -157,24 +167,29 @@ jobs:
           python3 -m pip install 'google-auth[requests]>=2,<3'
           python3 script/check-play-version.py
 
-      - name: Build app bundle
+      - name: Build app bundle and installable APK
+        # One Gradle invocation: the AAB for Play and the APK for the
+        # GitHub release come from the same compiled, minified, signed code.
         env:
           PRODUCTION_GLITCHTIP_DSN: ${{ secrets.GLITCHTIP_DSN }}
           STAGING_GLITCHTIP_DSN: ${{ secrets.GLITCHTIP_DSN_STG }}
         run: |
           set -euo pipefail
           if [[ "$APP_VARIANT" == "staging" ]]; then
-            GRADLE_TASK=":app:bundleStaging"
+            GRADLE_TASKS=":app:bundleStaging :app:assembleStaging"
             GLITCHTIP_DSN="${STAGING_GLITCHTIP_DSN:-}"
           else
-            GRADLE_TASK=":app:bundleRelease"
+            GRADLE_TASKS=":app:bundleRelease :app:assembleRelease"
             GLITCHTIP_DSN="${PRODUCTION_GLITCHTIP_DSN:-}"
           fi
-          ./gradlew "$GRADLE_TASK" \
+          ./gradlew $GRADLE_TASKS \
             -PversionCode="$VERSION_CODE" \
             -PversionName="$VERSION_NAME" \
             -Pglitchtip.dsn="$GLITCHTIP_DSN" \
             -Pserver.host="$SERVER_HOST"
+          test -f "$APK_PATH"
+          cp "$APK_PATH" "$RELEASE_ASSET"
+          echo "asset: $RELEASE_ASSET ($(du -h "$RELEASE_ASSET" | cut -f1))"
 
       - name: Prepare release notes (whatsnew)
         # Notes live locally in the git-ignored whatsnew.xml (Play Console
@@ -222,6 +237,7 @@ jobs:
           {
             echo "## Staging distribution"
             echo
+            echo "- **Direct install (no Play Store needed):** the APK attached to this tag's GitHub release — \`${RELEASE_ASSET}\` (uninstall other installs of Dinarly first if it is rejected)."
             echo "- **Internal testing (join/install):** https://play.google.com/apps/testing/com.sovereignledger.app"
             if [[ -n "$APP_SHARING_URL" ]]; then
               echo "- **Internal app sharing (direct test build):** $APP_SHARING_URL"
@@ -233,8 +249,10 @@ jobs:
             echo "Backend: staging (configured via repository secret)"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publish GitHub release (tag message + AAB)
-        # Publish only after all preceding steps have succeeded.
+      - name: Publish GitHub release (tag message + installable APK)
+        # The APK, not the AAB: an AAB is a store container that Android
+        # cannot install, so as a release asset it was only ever a dead
+        # download. Publish only after all preceding steps have succeeded.
         if: startsWith(github.ref, 'refs/tags/') && success()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -244,5 +262,5 @@ jobs:
             --title "Dinarly $VERSION_NAME (build $VERSION_CODE)" \
             --notes-file github-release-notes.md \
             --verify-tag \
-            "$AAB_PATH" \
+            "$RELEASE_ASSET" \
             "$MAPPING_PATH"
