@@ -44,7 +44,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dali.hamza.shared.common.AmountExpression
 import dali.hamza.shared.common.MetalPricing
 import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.ui.components.BentoCard
@@ -190,17 +189,6 @@ fun ConverterCurrencyScreen(
                             }
                         },
                     )
-                    // a typed calculation ("100 + 200") shows its sum, so the
-                    // user sees the number the conversion will run on
-                    val expressionTotal = AmountExpression.evaluate(state.amount)
-                    if (AmountExpression.isExpression(state.amount) && expressionTotal != null) {
-                        Text(
-                            modifier = Modifier.padding(top = 4.dp),
-                            text = "= " + convFixed(expressionTotal, 2),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = LedgerColors.TextSecondary,
-                        )
-                    }
                     // base-unit explainer: the XAU unit itself is a troy ounce
                     // (the suffix picks what the TYPED number means)
                     if (isMetal) {

@@ -146,7 +146,10 @@ class SharedViewModel(
     }
 
     fun onAmountChange(amount: String) {
-        _state.update { it.copy(amount = amount, error = null) }
+        // a calculation reads compact ("100+200+50"): spaces around the
+        // operators are separators, not content — don't keep them in the field
+        val compact = amount.filterNot { it.isWhitespace() }
+        _state.update { it.copy(amount = compact, error = null) }
         recomputeConversion()
     }
 

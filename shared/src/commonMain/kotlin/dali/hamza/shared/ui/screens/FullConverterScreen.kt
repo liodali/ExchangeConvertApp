@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.ui.components.BentoCard
-import dali.hamza.shared.common.AmountExpression
 import dali.hamza.shared.common.MetalPricing
 import dali.hamza.shared.ui.components.CurrencyPickerSheet
 import dali.hamza.shared.ui.components.LedgerButton
@@ -144,16 +143,6 @@ fun FullConverterScreen(
                         }
                     },
                 )
-                // a typed calculation shows its sum — the number conversion runs on
-                val expressionTotal = AmountExpression.evaluate(state.amount)
-                if (AmountExpression.isExpression(state.amount) && expressionTotal != null) {
-                    Text(
-                        modifier = Modifier.padding(top = 4.dp),
-                        text = "= " + formatRateValue(expressionTotal),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = LedgerColors.TextSecondary,
-                    )
-                }
                 // metal amounts are troy ounces — fixed informational hint
                 // (unit switching lives in Home's Gold section)
                 if (base != null && base.name in CurrenciesCatalog.metalCodes) {
