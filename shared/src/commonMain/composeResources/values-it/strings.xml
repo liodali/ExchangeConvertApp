@@ -14,6 +14,7 @@
     <string name="nav_settings">Impostazioni</string>
     <string name="back_desc">Indietro</string>
     <string name="common_cancel">Annulla</string>
+    <string name="common_clear">Cancella</string>
     <string name="common_save">Salva</string>
     <string name="common_continue">Continua</string>
     <string name="common_search">Cerca</string>

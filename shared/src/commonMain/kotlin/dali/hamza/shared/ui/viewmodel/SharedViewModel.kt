@@ -1,6 +1,7 @@
 package dali.hamza.shared.ui.viewmodel
 
 import dali.hamza.shared.data.CurrenciesCatalog
+import dali.hamza.shared.common.AmountExpression
 import dali.hamza.shared.common.MetalPricing
 import dali.hamza.shared.common.nowMillis
 import dali.hamza.shared.domain.models.Currency
@@ -229,7 +230,7 @@ class SharedViewModel(
             // Phase 4: record every successful exchange in the ledger
             // (the only permitted SharedViewModel data hook — see plan §3.3)
             val current = _state.value
-            val amountText = current.amount.replace(',', '.').toDoubleOrNull()
+            val amountText = AmountExpression.evaluate(current.amount)
             val from = current.fromCurrency?.name
             val to = current.toCurrency?.name
             // ledger amounts are in base-currency units: troy ounces for
@@ -360,7 +361,7 @@ class SharedViewModel(
 
     private fun recomputeNow() {
         _state.update { current ->
-            val amountValue = current.amount.replace(',', '.').toDoubleOrNull()
+            val amountValue = AmountExpression.evaluate(current.amount)
             val from = current.fromCurrency?.name
             val to = current.toCurrency?.name
             val converted = when {

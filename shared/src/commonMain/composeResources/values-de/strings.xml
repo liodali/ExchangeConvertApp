@@ -15,6 +15,7 @@
     <string name="nav_settings">Einstellungen</string>
     <string name="back_desc">Zurück</string>
     <string name="common_cancel">Abbrechen</string>
+    <string name="common_clear">Leeren</string>
     <string name="common_save">Speichern</string>
     <string name="common_continue">Fortfahren</string>
     <string name="common_search">Suchen</string>

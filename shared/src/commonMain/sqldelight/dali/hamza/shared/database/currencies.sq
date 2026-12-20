@@ -28,8 +28,11 @@ CREATE TABLE IF NOT EXISTS HistoricRate (
 );
 
 -- Queries for Currency table
+-- Alphabetical by code: INSERT OR REPLACE re-inserts renamed rows at the end,
+-- so without an ORDER BY a name sync would shuffle the picker (CZK last).
 selectCurrencies:
-SELECT * FROM Currency;
+SELECT * FROM Currency
+ORDER BY name;
 
 insertCurrency:
 INSERT OR REPLACE INTO Currency (name, fullCountryName)

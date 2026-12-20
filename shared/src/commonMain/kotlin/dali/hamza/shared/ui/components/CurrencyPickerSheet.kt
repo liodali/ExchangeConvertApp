@@ -1,7 +1,6 @@
 package dali.hamza.shared.ui.components
 
 import androidx.compose.foundation.clickable
-import dali.hamza.shared.data.CurrenciesCatalog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -31,10 +31,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import echangecurrencyapp.shared.generated.resources.Res
-import echangecurrencyapp.shared.generated.resources.common_search
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.platform.isIos
+import dali.hamza.shared.ui.icons.Icons
+import dali.hamza.shared.ui.icons.outlined.Search
+import echangecurrencyapp.shared.generated.resources.Res
+import echangecurrencyapp.shared.generated.resources.common_clear
+import echangecurrencyapp.shared.generated.resources.common_search
+import echangecurrencyapp.shared.generated.resources.rates_no_match_body
+import echangecurrencyapp.shared.generated.resources.rates_no_match_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -71,26 +76,9 @@ fun CurrencyPickerSheet(
 
     var query by remember { mutableStateOf("") }
 
-    val selectable = remember(currencies, fiatOnly, metalOnly, hideMetals) {
-        currencies.filter { currency ->
-            val isMetal = currency.name in CurrenciesCatalog.metalCodes
-            when {
-                metalOnly -> isMetal
-                fiatOnly -> currency.name !in CurrenciesCatalog.assetCodes
-                hideMetals -> !isMetal
-                else -> true
-            }
-        }
-    }
-    val filtered = remember(query, selectable) {
-        if (query.isBlank()) {
-            selectable
-        } else {
-            selectable.filter {
-                it.name.contains(query, ignoreCase = true) ||
-                        it.fullCountryName.contains(query, ignoreCase = true)
-            }
-        }
+    // one pure rule for selection + alphabetical order + search (testable)
+    val filtered = remember(query, currencies, fiatOnly, metalOnly, hideMetals) {
+        CurrencyPickerFilter.filter(currencies, query, fiatOnly, metalOnly, hideMetals)
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -111,17 +99,51 @@ fun CurrencyPickerSheet(
                 onValueChange = { query = it },
                 label = { Text(stringResource(Res.string.common_search)) },
                 singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.common_clear),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable { query = "" }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             )
             Spacer(modifier = Modifier.padding(vertical = 4.dp))
+            if (filtered.isEmpty()) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)) {
+                    Text(
+                        text = stringResource(Res.string.rates_no_match_title, query),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(Res.string.rates_no_match_body),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 440.dp)
             ) {
-                items(filtered) { currency ->
+                items(filtered, key = { it.name }) { currency ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
