@@ -60,13 +60,17 @@
 //  ANDROID STAGING (round 10): app-v0.20.0-stg+98 (Play highest 97) — the
 //       calculation field reads compact (spaces around operators stripped) and
 //       the extra "= <sum>" hint line is gone; the sum still drives conversion.
-//  iOS STAGING (parity round): ios-v0.20.0-stg+107 (ASC highest 106) —
-//       carries the shared Convert work from builds 97/98: the amount accepts
-//       calculations (compact, no hint line) and the currency picker is
-//       alphabetical (ORDER BY name) with working code/name search + clear +
-//       no-match state. The widget rebuilds stay Android-only; iOS still
-//       shows the October widget. This file flips back to the Android
-//       sequence (99+) after the next Android tag.
+//  iOS STAGING (cancelled): ios-v0.20.0-stg+107 was tagged but the run was
+//       cancelled before shipping (superseded by the 0.21.0 prod round) —
+//       ASC may hold build 107, so iOS prod starts at 108 to stay clear.
+//  0.21.0 (Dec 21 2026): the widget overhaul (three sizes + in-app designer,
+//       app-palette themes, resizable, real previews — Android) and the
+//       Convert round (calculations in the amount field; alphabetical picker
+//       with working code/name search — shared).
+//  ANDROID PROD (0.21.0): app-v0.21.0+99 (Play highest 98) — release
+//       variant, production backend. The file then flips to the iOS
+//       sequence (108+) for ios-v0.21.0+108, and back to Android above
+//       that after the next Android tag.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -85,5 +89,5 @@
 //       not this value; this still feeds the archive + the ci_post guard.
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
-MARKETING_VERSION = 0.20.0
-CURRENT_PROJECT_VERSION = 107
+MARKETING_VERSION = 0.21.0
+CURRENT_PROJECT_VERSION = 99
