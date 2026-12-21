@@ -74,6 +74,9 @@
 //  iOS PROD (0.21.0): ios-v0.21.0+108 — carries the shared Convert work
 //       (calculations, alphabetical picker, search); the widget rebuilds
 //       stay Android-only. TestFlight via the ios-testflight workflow.
+//  SHIPPED (Dec 21 2026): app-v0.21.0+99 (Play highest now 99) and
+//       ios-v0.21.0+108 (TestFlight build 108 processed). Next sequences:
+//       Android 100+, iOS 109+ — flip this file per platform at tag time.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
