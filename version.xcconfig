@@ -104,7 +104,8 @@
 //  0.21.2 (Dec 22 2026): the converter gets a + - x / operator row under
 //       the amount field and the numeric keyboard is back (the Text keyboard
 //       was a workaround for the missing '+' key). SHIPPED: ANDROID PROD
-//       app-v0.21.2+101 (Play highest 101) and iOS PROD ios-v0.21.2+110
-//       (TestFlight 110). Next sequences: Android 102+, iOS 111+.
+//       app-v0.21.2+101 shipped (Play highest 101) and iOS PROD
+//       ios-v0.21.2+110 shipped (TestFlight 110). Next sequences: Android
+//       102+, iOS 111+.
 MARKETING_VERSION = 0.21.2
-CURRENT_PROJECT_VERSION = 101
+CURRENT_PROJECT_VERSION = 110
