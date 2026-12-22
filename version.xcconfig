@@ -107,5 +107,9 @@
 //       app-v0.21.2+101 shipped (Play highest 101) and iOS PROD
 //       ios-v0.21.2+110 shipped (TestFlight 110). Next sequences: Android
 //       102+, iOS 111+.
+//       Gotcha: the first app-v0.21.2+101 push pointed at the feature
+//       commit without the version bump (a chained command kept going after
+//       the validation failed) — the tag was moved to the bumped commit;
+//       validate the tag BEFORE tagging, never in the same command chain.
 MARKETING_VERSION = 0.21.2
 CURRENT_PROJECT_VERSION = 110
