@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dali.hamza.shared.common.MetalPricing
 import dali.hamza.shared.data.CurrenciesCatalog
+import dali.hamza.shared.ui.components.AmountOperatorRow
 import dali.hamza.shared.ui.components.BentoCard
 import dali.hamza.shared.ui.components.CurrencyPickerSheet
 import dali.hamza.shared.ui.components.LedgerButton
@@ -188,6 +189,10 @@ fun ConverterCurrencyScreen(
                                 )
                             }
                         },
+                    )
+                    AmountOperatorRow(
+                        modifier = Modifier.padding(top = 8.dp),
+                        onOperator = viewModel::appendOperator,
                     )
                     // base-unit explainer: the XAU unit itself is a troy ounce
                     // (the suffix picks what the TYPED number means)
@@ -384,8 +389,9 @@ private fun AmountField(
                 fontSize = 32.sp,
                 color = LedgerColors.TextPrimary,
             ),
-            // Text, not Decimal: a calculation like "100 + 200" needs the '+' key
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Text),
+            // numeric keyboard; the calculation operators sit in the row
+            // right below the field (the keyboard itself has no + - * /)
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Decimal),
             cursorBrush = SolidColor(LedgerColors.Green),
             decorationBox = { field ->
                 if (value.isEmpty()) {

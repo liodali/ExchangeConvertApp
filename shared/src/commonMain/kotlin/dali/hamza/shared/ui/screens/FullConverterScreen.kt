@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dali.hamza.shared.data.CurrenciesCatalog
+import dali.hamza.shared.ui.components.AmountOperatorRow
 import dali.hamza.shared.ui.components.BentoCard
 import dali.hamza.shared.common.MetalPricing
 import dali.hamza.shared.ui.components.CurrencyPickerSheet
@@ -115,8 +116,9 @@ fun FullConverterScreen(
                     onValueChange = viewModel::onAmountChange,
                     label = stringResource(Res.string.fconv_amount_label),
                     placeholder = stringResource(Res.string.quick_amount_placeholder),
-                    // Text, not Decimal: a calculation like "100 + 200" needs '+'
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    // numeric keyboard; the calculation operators sit in the
+                    // row right below the field (the keyboard has no + - * /)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     // unit suffix inside the field (metals): cycles g → oz → kg
                     trailing = state.fromUnit?.let { unit ->
                         {
@@ -142,6 +144,10 @@ fun FullConverterScreen(
                             )
                         }
                     },
+                )
+                AmountOperatorRow(
+                    modifier = Modifier.padding(top = 8.dp),
+                    onOperator = viewModel::appendOperator,
                 )
                 // metal amounts are troy ounces — fixed informational hint
                 // (unit switching lives in Home's Gold section)

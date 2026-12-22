@@ -204,6 +204,23 @@ class SharedViewModel(
     }
 
     /**
+     * Append a calculation operator from the + − × ÷ row under the amount
+     * (the numeric keyboard has no operators). A trailing operator is
+     * replaced rather than stacked ("100+" + "+" stays "100+"); a leading
+     * one is only allowed as a minus; after "(" only a minus may follow.
+     */
+    fun appendOperator(operator: Char) {
+        val current = _state.value.amount
+        val next = when {
+            current.isEmpty() -> if (operator == '-') "-" else return
+            current.last() == '(' -> if (operator == '-') current + operator else return
+            current.last() in "+-*/" -> current.dropLast(1) + operator
+            else -> current + operator
+        }
+        onAmountChange(next)
+    }
+
+    /**
      * Converter-local From selection — deliberately does NOT touch the
      * stored market base: conversions use cross rates from the cached
      * base-quoted table (see [crossRate]). Changing From in the converter
