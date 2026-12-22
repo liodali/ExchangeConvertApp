@@ -4,6 +4,7 @@ import dali.hamza.shared.data.CurrenciesCatalog
 import dali.hamza.shared.common.AmountExpression
 import dali.hamza.shared.common.MetalPricing
 import dali.hamza.shared.common.nowMillis
+import dali.hamza.shared.data.storage.ISessionStorage
 import dali.hamza.shared.domain.models.Currency
 import dali.hamza.shared.domain.models.ExchangeRate
 import dali.hamza.shared.domain.models.MyResponse
@@ -53,6 +54,9 @@ data class SharedUiState(
  */
 class SharedViewModel(
     private val repository: IRepository,
+    /** Session storage — the converter's last pair + amount survive a
+     *  restart through it. Null in tests that don't exercise persistence. */
+    private val storage: ISessionStorage? = null,
 ) {
 
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -67,6 +71,8 @@ class SharedViewModel(
 
     fun load() {
         viewModelScope.launch {
+            // bring back what the user left on Convert before the defaults run
+            restoreConverterState()
             val base = currentBase()
             _state.update { it.copy(username = repository.getUsername(), marketBase = base) }
             loadCurrencies()
@@ -145,11 +151,55 @@ class SharedViewModel(
         recomputeConversion()
     }
 
+    /**
+     * Bring back what the user left on Convert — the pair and the typed
+     * amount survive closing and reopening the app. Unknown codes and
+     * self-pairs fall through to the plain defaults; a metal From takes
+     * its stored mass unit or the per-metal default.
+     */
+    private fun restoreConverterState() {
+        val saved = storage ?: return
+        val codes = saved.getConverterPair()?.split('/')?.map { it.trim().uppercase() }
+        val from = codes?.getOrNull(0)?.let { CurrenciesCatalog.byCode(it) }
+        val to = codes?.getOrNull(1)?.let { CurrenciesCatalog.byCode(it) }
+        if (from == null || to == null || from.name == to.name) return
+        val amount = saved.getConverterAmount()
+        val unitName = saved.getConverterFromUnit()
+        _state.update { current ->
+            current.copy(
+                fromCurrency = from,
+                toCurrency = to,
+                amount = amount ?: current.amount,
+                fromUnit = if (from.name in CurrenciesCatalog.metalCodes) {
+                    unitName?.let { name ->
+                        MetalPricing.unitsFor(from.name).firstOrNull { it.name == name }
+                    } ?: MetalPricing.unitsFor(from.name).first()
+                } else {
+                    null
+                },
+            )
+        }
+    }
+
+    /** The converter's pair, kept for the next launch (last selection wins). */
+    private fun persistConverterPair() {
+        val current = _state.value
+        val from = current.fromCurrency?.name ?: return
+        val to = current.toCurrency?.name ?: return
+        if (from == to) return
+        storage?.setConverterPair("$from/$to")
+    }
+
+    private fun persistConverterUnit() {
+        storage?.setConverterFromUnit(_state.value.fromUnit?.name)
+    }
+
     fun onAmountChange(amount: String) {
         // a calculation reads compact ("100+200+50"): spaces around the
         // operators are separators, not content — don't keep them in the field
         val compact = amount.filterNot { it.isWhitespace() }
         _state.update { it.copy(amount = compact, error = null) }
+        storage?.setConverterAmount(compact.ifBlank { null })
         recomputeConversion()
     }
 
@@ -175,12 +225,15 @@ class SharedViewModel(
                 },
             )
         }
+        persistConverterPair()
+        persistConverterUnit()
         recomputeConversion()
     }
 
     /** Mass-unit suffix of the amount input (metals only; g → oz → kg). */
     fun selectFromUnit(unit: MetalPricing.GoldUnit) {
         _state.update { it.copy(fromUnit = unit) }
+        persistConverterUnit()
         recomputeConversion()
     }
 
@@ -199,6 +252,7 @@ class SharedViewModel(
 
     fun selectToCurrency(currency: Currency) {
         _state.update { it.copy(toCurrency = currency) }
+        persistConverterPair()
         recomputeConversion()
     }
 
@@ -214,6 +268,8 @@ class SharedViewModel(
                 fromUnit = null,
             )
         }
+        persistConverterPair()
+        persistConverterUnit()
         recomputeConversion()
     }
 

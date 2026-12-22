@@ -166,6 +166,37 @@ class AndroidSessionStorage(context: Context) : ISessionStorage {
         preferences.edit().putString(KEY_LAST_PUSH_TOKEN, token).apply()
     }
 
+    // ---- converter restore (last pair + typed amount) ----
+
+    override fun getConverterPair(): String? =
+        preferences.getString(KEY_CONVERTER_PAIR, null)
+
+    override fun setConverterPair(pair: String) {
+        preferences.edit().putString(KEY_CONVERTER_PAIR, pair).apply()
+    }
+
+    override fun getConverterAmount(): String? =
+        preferences.getString(KEY_CONVERTER_AMOUNT, null)
+
+    override fun setConverterAmount(text: String?) {
+        if (text.isNullOrEmpty()) {
+            preferences.edit().remove(KEY_CONVERTER_AMOUNT).apply()
+        } else {
+            preferences.edit().putString(KEY_CONVERTER_AMOUNT, text).apply()
+        }
+    }
+
+    override fun getConverterFromUnit(): String? =
+        preferences.getString(KEY_CONVERTER_UNIT, null)
+
+    override fun setConverterFromUnit(unit: String?) {
+        if (unit == null) {
+            preferences.edit().remove(KEY_CONVERTER_UNIT).apply()
+        } else {
+            preferences.edit().putString(KEY_CONVERTER_UNIT, unit).apply()
+        }
+    }
+
     private companion object {
         const val PREF_NAME = "shared_session"
         const val KEY_CURRENCY = "currency"
@@ -187,6 +218,9 @@ class AndroidSessionStorage(context: Context) : ISessionStorage {
         const val KEY_SESSION_TOKEN = "push_session_token"
         const val KEY_SESSION_EXPIRES_AT = "push_session_expires_at"
         const val KEY_LANGUAGE_OVERRIDE = "language_override"
+        const val KEY_CONVERTER_PAIR = "converter_pair"
+        const val KEY_CONVERTER_AMOUNT = "converter_amount"
+        const val KEY_CONVERTER_UNIT = "converter_unit"
     }
 }
 

@@ -178,6 +178,37 @@ class IosSessionStorage : ISessionStorage {
         }
     }
 
+    // ---- converter restore (last pair + typed amount) ----
+
+    override fun getConverterPair(): String? =
+        defaults.stringForKey(KEY_CONVERTER_PAIR)
+
+    override fun setConverterPair(pair: String) {
+        defaults.setObject(pair, forKey = KEY_CONVERTER_PAIR)
+    }
+
+    override fun getConverterAmount(): String? =
+        defaults.stringForKey(KEY_CONVERTER_AMOUNT)
+
+    override fun setConverterAmount(text: String?) {
+        if (text.isNullOrEmpty()) {
+            defaults.removeObjectForKey(KEY_CONVERTER_AMOUNT)
+        } else {
+            defaults.setObject(text, forKey = KEY_CONVERTER_AMOUNT)
+        }
+    }
+
+    override fun getConverterFromUnit(): String? =
+        defaults.stringForKey(KEY_CONVERTER_UNIT)
+
+    override fun setConverterFromUnit(unit: String?) {
+        if (unit == null) {
+            defaults.removeObjectForKey(KEY_CONVERTER_UNIT)
+        } else {
+            defaults.setObject(unit, forKey = KEY_CONVERTER_UNIT)
+        }
+    }
+
     private companion object {
         const val KEY_DATA_TIER = "data_tier"
         const val KEY_BIOMETRIC_UNLOCK = "biometric_unlock"
@@ -198,6 +229,9 @@ class IosSessionStorage : ISessionStorage {
         const val KEY_SESSION_TOKEN = "push_session_token"
         const val KEY_SESSION_EXPIRES_AT = "push_session_expires_at"
         const val KEY_LANGUAGE_OVERRIDE = "language_override"
+        const val KEY_CONVERTER_PAIR = "converter_pair"
+        const val KEY_CONVERTER_AMOUNT = "converter_amount"
+        const val KEY_CONVERTER_UNIT = "converter_unit"
     }
 }
 

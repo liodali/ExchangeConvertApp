@@ -163,6 +163,30 @@ interface ISessionStorage {
     fun getLastPushToken(): String? = null
 
     fun setLastPushToken(token: String?) {}
+
+    // ---- converter restore (Dec 2026) ---------------------------------------
+    // The Convert screen keeps its own pair + typed amount, independent of
+    // the market base. Persisted so closing and reopening the app brings the
+    // user back to what they were converting instead of the defaults.
+
+    /** Last converter selection as "FROM/TO" ISO codes; `null` = never picked. */
+    fun getConverterPair(): String? = null
+
+    fun setConverterPair(pair: String) {}
+
+    /** Last amount typed into the converter (compact number or expression). */
+    fun getConverterAmount(): String? = null
+
+    fun setConverterAmount(text: String?) {}
+
+    /**
+     * Mass unit the converter's amount is typed in ([dali.hamza.shared.common
+     * .MetalPricing.GoldUnit] name) for a metal From. `null` = fiat or an
+     * untouched metal (which then takes its per-metal default).
+     */
+    fun getConverterFromUnit(): String? = null
+
+    fun setConverterFromUnit(unit: String?) {}
 }
 
 const val DEFAULT_CURRENCY = "USD"

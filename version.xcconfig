@@ -77,6 +77,11 @@
 //  SHIPPED (Dec 21 2026): app-v0.21.0+99 (Play highest now 99) and
 //       ios-v0.21.0+108 (TestFlight build 108 processed). Next sequences:
 //       Android 100+, iOS 109+ — flip this file per platform at tag time.
+//  0.21.1 (Dec 22 2026): the Convert selection (From/To pair, typed amount,
+//       metal unit) now survives closing and reopening the app — persisted
+//       per platform (SharedPreferences / NSUserDefaults) and restored on
+//       load. ANDROID PROD: app-v0.21.1+100 (Play highest 99). Then iOS
+//       PROD: ios-v0.21.1+109.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
@@ -95,5 +100,5 @@
 //       not this value; this still feeds the archive + the ci_post guard.
 // Keep xcconfig the single build-number source — Xcode Cloud's
 // automatic build number stays OFF (ci_post_xcodebuild guard enforces).
-MARKETING_VERSION = 0.21.0
-CURRENT_PROJECT_VERSION = 108
+MARKETING_VERSION = 0.21.1
+CURRENT_PROJECT_VERSION = 100

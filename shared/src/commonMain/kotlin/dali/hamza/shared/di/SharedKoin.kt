@@ -91,7 +91,7 @@ fun sharedModule(
             sessionManager = get(),
         )
     }
-    factory { SharedViewModel(get()) }
+    factory { SharedViewModel(get(), get()) }
     factory { AccountViewModel(storage = get(), repository = get(), pushSessionManager = get(), favouritesRepository = get()) }
     factory { HistoryViewModel(get()) }
     factory { HomeViewModel(get()) }
