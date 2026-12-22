@@ -81,7 +81,8 @@
 //       metal unit) now survives closing and reopening the app — persisted
 //       per platform (SharedPreferences / NSUserDefaults) and restored on
 //       load. ANDROID PROD: app-v0.21.1+100 shipped (Play highest 100). Then
-//       iOS PROD: ios-v0.21.1+109 (shipped to TestFlight).
+//       iOS PROD: ios-v0.21.1+109 (shipped to TestFlight). Next sequences:
+//       Android 101+, iOS 110+ — flip this file per platform at tag time.
 // 0.16.0: metals v3 Option C — Home LIVE strip (silver/platinum/palladium)
 //       + per-metal detail screen (selector chips, purity grid).
 //  iOS STAGING: ios-v0.16.0-stg+100 (ASC highest 99) — metals page +
