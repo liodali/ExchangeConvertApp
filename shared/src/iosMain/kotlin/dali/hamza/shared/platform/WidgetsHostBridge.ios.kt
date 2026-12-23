@@ -3,6 +3,10 @@ package dali.hamza.shared.platform
 import dali.hamza.shared.data.favourites.readFavouritePairs
 import dali.hamza.shared.data.storage.ISessionStorage
 import dali.hamza.shared.data.widgets.WidgetsRepository
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,7 +15,9 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.koin.core.qualifier.named
+import platform.Foundation.NSData
 import platform.Foundation.NSUserDefaults
+import platform.posix.memcpy
 
 private const val APP_GROUP = "group.dali.hamza.ExchangeConvertApp"
 private const val ACTIVE_KEY = "widgets.ios.active.json"
@@ -61,7 +67,12 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
 
     override fun activeWidgetPairs(): List<Pair<String, String>> {
         val defaults = NSUserDefaults(suiteName = APP_GROUP) ?: return emptyList()
-        val raw = defaults.stringForKey(ACTIVE_KEY) ?: return emptyList()
+        // the Swift writer stores the JSON array as a string (and older
+        // builds stored it as data — decode either)
+        val raw = defaults.stringForKey(ACTIVE_KEY)
+            ?: defaults.objectForKey(ACTIVE_KEY)?.let { value ->
+                runCatching { nsDataToString(value as platform.Foundation.NSData) }.getOrNull()
+            } ?: return emptyList()
         val pairs = runCatching {
             Json { ignoreUnknownKeys = true }.decodeFromString(
                 ListSerializer(String.serializer()),
@@ -74,7 +85,7 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
     }
 
     /** Favourite pairs for the iOS grid widget (App Group). */
-    private fun exportMarketPairs() {
+    internal fun exportMarketPairs() {
         val koin = org.koin.mp.KoinPlatform.getKoin() ?: return
         val storage = runCatching { koin.get<ISessionStorage>() }.getOrNull() ?: return
         val base = storage.getCurrency().ifBlank { "USD" }
@@ -100,7 +111,7 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
      * (the session rides along): production requires the Bearer session,
      * which the extension cannot mint itself. The Swift side reads these.
      */
-    private fun exportApiContext() {
+    internal fun exportApiContext() {
         val koin = org.koin.mp.KoinPlatform.getKoin() ?: return
         val defaults = NSUserDefaults(suiteName = APP_GROUP) ?: return
         runCatching { koin.get<String>(named("SERVER")) }.getOrNull()?.let { host ->
@@ -109,6 +120,17 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
         runCatching { koin.get<ISessionStorage>().getSessionToken() }.getOrNull()?.let { token ->
             defaults.setObject(token, forKey = SESSION_TOKEN_KEY)
         }
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    private fun nsDataToString(data: NSData): String? {
+        val size = data.length.toInt()
+        if (size <= 0) return null
+        val buffer = ByteArray(size)
+        buffer.usePinned { pinned ->
+            memcpy(pinned.addressOf(0), data.bytes, data.length.convert())
+        }
+        return buffer.decodeToString()
     }
 }
 

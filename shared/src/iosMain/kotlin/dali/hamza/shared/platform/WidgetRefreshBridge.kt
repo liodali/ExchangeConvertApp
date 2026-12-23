@@ -19,8 +19,16 @@ fun refreshWidgetData(onDone: (Int) -> Unit) {
     scope.launch {
         val count = runCatching {
             val koin = KoinPlatform.getKoin() ?: error("koin is not initialised")
+            // export the market pairs (grid) and the API context (host +
+            // session for the extension's fallback fetch) before fetching
+            IosWidgetsHostBridge.exportMarketPairs()
+            IosWidgetsHostBridge.exportApiContext()
+            val placed = runCatching { createWidgetsHostBridge().activeWidgetPairs() }
+                .getOrDefault(emptyList())
+            println("[Widgets] refreshSnapshots: placedPairs=$placed")
             koin.get<WidgetsRepository>().refreshSnapshots().size
         }.getOrDefault(-1)
+        println("[Widgets] refreshWidgetData done, fetched=$count")
         onDone(count)
     }
 }

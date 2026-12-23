@@ -61,8 +61,10 @@ enum RateAlertsBackground {
     /// series) off the main thread, then reload the WidgetKit timelines
     /// over the fresh store.
     static func refreshWidgets() {
+        NSLog("[Widgets] refreshWidgets called")
         DispatchQueue.global().async {
-            WidgetRefreshBridgeKt.refreshWidgetData(onDone: { _ in
+            WidgetRefreshBridgeKt.refreshWidgetData(onDone: { count in
+                NSLog("[Widgets] refreshWidgetData done, fetched=\(count)")
                 DispatchQueue.main.async {
                     WidgetCenter.shared.reloadAllTimelines()
                 }

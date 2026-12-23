@@ -17,15 +17,23 @@ let apiHostFallback = "https://exchange-api-staging.op.dev.kahuna.adetify.com"
 
 /// Report what the system asked us to render — the app's "on your home
 /// screen" list is detection-by-render (iOS has no widget enumeration).
+/// The JSON array is written as a STRING: the Kotlin reader decodes
+/// `stringForKey` and a Data value would read back as nil.
 func reportActive(pair: String) {
     guard let defaults = appGroupDefaults() else { return }
-    var list = (try? JSONDecoder().decode([String].self, from: defaults.data(forKey: activeKey) ?? Data())) ?? []
+    // tolerate a data-written value from older builds, then append
+    let raw = defaults.string(forKey: activeKey)
+        ?? (defaults.data(forKey: activeKey)).flatMap { String(data: $0, encoding: .utf8) }
+    var list = (raw.flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) }) ?? []
     if !list.contains(pair) {
         list.append(pair)
-        if let data = try? JSONEncoder().encode(list) {
-            defaults.set(data, forKey: activeKey)
-        }
+        defaults.set(jsonEncode(list), forKey: activeKey)
     }
+}
+
+private func jsonEncode(_ values: [String]) -> String {
+    let encoder = JSONEncoder()
+    return String(data: (try? encoder.encode(values)) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
 }
 
 /// Market-preference pairs exported by the app (grid widget source).
