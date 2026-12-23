@@ -111,5 +111,16 @@
 //       commit without the version bump (a chained command kept going after
 //       the validation failed) — the tag was moved to the bumped commit;
 //       validate the tag BEFORE tagging, never in the same command chain.
-MARKETING_VERSION = 0.21.2
-CURRENT_PROJECT_VERSION = 110
+//  0.21.3 (Dec 23 2026): iOS-ONLY - the home-screen widget is rebuilt to
+//       the reference design (the Android 0.21.x widget overhaul ported):
+//       three sizes (small/medium/large, resizable) with the shared layout
+//       rule ported to Swift (WidgetLayout.swift), the app-palette themes,
+//       the + - x / ... mini-converter look (chart sparkline, low/high,
+//       quick amounts, day change with drawn arrow), configurable pair +
+//       theme + amount + chart range in the widget setup, and an
+//       interactive refresh disc on the Large size. Data via the App Group
+//       store (snapshots/series/configs JSON) + a direct /latest fallback.
+//       SHIPPED: ios-v0.21.3+111 (TestFlight 111). Android untouched
+//       (Play highest 101). Next sequences: Android 102+, iOS 112+.
+MARKETING_VERSION = 0.21.3
+CURRENT_PROJECT_VERSION = 111

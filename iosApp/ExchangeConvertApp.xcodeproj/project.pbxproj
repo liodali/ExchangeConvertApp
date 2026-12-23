@@ -26,6 +26,10 @@
 		E10000000000000000000103 /* ExchangeWidgets.appex in CopyFiles */ = {isa = PBXBuildFile; fileRef = E10000000000000000000108 /* ExchangeWidgets.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		E10000000000000000000117 /* QuickConvertWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000115 /* QuickConvertWidget.swift */; };
 		E10000000000000000000118 /* MarketGridWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000116 /* MarketGridWidget.swift */; };
+		E10000000000000000000124 /* WidgetLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000120 /* WidgetLayout.swift */; };
+		E10000000000000000000125 /* WidgetText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000121 /* WidgetText.swift */; };
+		E10000000000000000000126 /* WidgetTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000122 /* WidgetTheme.swift */; };
+		E10000000000000000000127 /* SparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000123 /* SparklineView.swift */; };
 		A1000020 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A2000030 /* Localizable.xcstrings */; };
 		A1000021 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A2000031 /* InfoPlist.xcstrings */; };
 		A1000030 /* GlassSandbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000040 /* GlassSandbox.swift */; };
@@ -93,6 +97,10 @@
 		E10000000000000000000108 /* ExchangeWidgets.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ExchangeWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000115 /* QuickConvertWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickConvertWidget.swift; sourceTree = "<group>"; };
 		E10000000000000000000116 /* MarketGridWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketGridWidget.swift; sourceTree = "<group>"; };
+		E10000000000000000000120 /* WidgetLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLayout.swift; sourceTree = "<group>"; };
+		E10000000000000000000121 /* WidgetText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetText.swift; sourceTree = "<group>"; };
+		E10000000000000000000122 /* WidgetTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTheme.swift; sourceTree = "<group>"; };
+		E10000000000000000000123 /* SparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparklineView.swift; sourceTree = "<group>"; };
 		A2000040 /* GlassSandbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSandbox.swift; sourceTree = "<group>"; };
 		A2000041 /* GlassChromeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassChromeModel.swift; sourceTree = "<group>"; };
 		A2000042 /* NativeTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBar.swift; sourceTree = "<group>"; };
@@ -217,6 +225,10 @@
 				E10000000000000000000115 /* QuickConvertWidget.swift */,
 				E10000000000000000000116 /* MarketGridWidget.swift */,
 				E10000000000000000000105 /* MarketRateWidget.swift */,
+				E10000000000000000000120 /* WidgetLayout.swift */,
+				E10000000000000000000121 /* WidgetText.swift */,
+				E10000000000000000000122 /* WidgetTheme.swift */,
+				E10000000000000000000123 /* SparklineView.swift */,
 				E10000000000000000000106 /* Info.plist */,
 				E10000000000000000000107 /* ExchangeWidgets.entitlements */,
 				E1000000000000000000011A /* Localizable.xcstrings */,
@@ -446,6 +458,10 @@
 				E10000000000000000000102 /* MarketRateWidget.swift in Sources */,
 				E10000000000000000000117 /* QuickConvertWidget.swift in Sources */,
 				E10000000000000000000118 /* MarketGridWidget.swift in Sources */,
+				E10000000000000000000124 /* WidgetLayout.swift in Sources */,
+				E10000000000000000000125 /* WidgetText.swift in Sources */,
+				E10000000000000000000126 /* WidgetTheme.swift in Sources */,
+				E10000000000000000000127 /* SparklineView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

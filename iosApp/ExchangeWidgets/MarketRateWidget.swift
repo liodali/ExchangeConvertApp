@@ -7,6 +7,7 @@ import AppIntents
 let appGroupID = "group.dali.hamza.ExchangeConvertApp"
 let snapshotsKey = "widgets.snapshots.json"
 let configsKey = "widgets.configs.json"
+let seriesKey = "widgets.series.json"
 let activeKey = "widgets.ios.active.json"
 let marketsKey = "widgets.ios.markets.json"
 let apiHost = "https://exchange-api-staging.op.dev.kahuna.adetify.com"
@@ -38,12 +39,6 @@ struct WidgetSnapshotDTO: Codable {
     let fetchedAt: Double
 }
 
-struct WidgetConfigDTO: Codable {
-    let id: String
-    let base: String
-    let quote: String
-}
-
 func appGroupDefaults() -> UserDefaults? {
     UserDefaults(suiteName: appGroupID)
 }
@@ -52,6 +47,11 @@ func readSnapshots() -> [String: WidgetSnapshotDTO] {
     guard let data = appGroupDefaults()?.data(forKey: snapshotsKey) else { return [:] }
     let list = (try? JSONDecoder().decode([WidgetSnapshotDTO].self, from: data)) ?? []
     return Dictionary(uniqueKeysWithValues: list.map { ("\($0.base)/\($0.quote)", $0) })
+}
+
+func readSeries() -> [WidgetSeriesDTO] {
+    guard let data = appGroupDefaults()?.data(forKey: seriesKey) else { return [] }
+    return (try? JSONDecoder().decode([WidgetSeriesDTO].self, from: data)) ?? []
 }
 
 func readConfiguredPairs() -> [String] {
@@ -75,24 +75,10 @@ func fetchRate(base: String, quote: String) async -> Double? {
     return rates[quote]
 }
 
-// MARK: - Timeline
+// MARK: - Configuration (AppIntents — pair, theme, amount, chart range)
 
-struct MarketEntry: TimelineEntry {
-    let date: Date
-    let base: String
-    let quote: String
-    let rate: Double?
-    let prevClose: Double?
-    var isPlaceholder = false
-
-    var deltaPercent: Double? {
-        guard let rate, let prevClose, prevClose > 0 else { return nil }
-        return (rate - prevClose) / prevClose * 100.0
-    }
-}
-
-// A real enum (String raw values) — the AppIntents metadata processor
-// only accepts declared cases. Curated popular pairs (TND home market).
+/// A real enum (String raw values) — the AppIntents metadata processor
+/// only accepts declared cases. Curated popular pairs (TND home market).
 enum PairOption: String, AppEnum {
     case usdEur = "USD/EUR"
     case eurUsd = "EUR/USD"
@@ -122,127 +108,810 @@ enum PairOption: String, AppEnum {
     var quote: String { String(rawValue.suffix(3)) }
 }
 
+/// The widget's theme — the app's own palettes (Graphite default).
+enum ThemeOption: String, AppEnum, CaseIterable {
+    case graphite = "graphite"
+    case dinarly = "dinarly"
+    case summer = "summer"
+    case orchid = "orchid"
+    case forest = "forest"
+    case light = "light"
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Theme")
+
+    static let caseDisplayRepresentations: [ThemeOption: DisplayRepresentation] = [
+        .graphite: "Graphite", .dinarly: "Dinarly", .summer: "Summer",
+        .orchid: "Orchid", .forest: "Forest", .light: "Light",
+    ]
+
+    var colors: WidgetThemeColors { WidgetThemeColors.fromStored(rawValue) }
+}
+
+/// How much of the base the big number converts (Kotlin `AMOUNT_PRESETS`).
+enum AmountOption: Int, AppEnum, CaseIterable {
+    case one = 1
+    case ten = 10
+    case hundred = 100
+    case thousand = 1000
+    case tenThousand = 10000
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Amount")
+
+    static let caseDisplayRepresentations: [AmountOption: DisplayRepresentation] = [
+        .one: "1", .ten: "10", .hundred: "100", .thousand: "1,000", .tenThousand: "10,000",
+    ]
+
+    var value: Double { Double(rawValue) }
+}
+
+/// The chart's window (Kotlin `WidgetChartRange`).
+enum RangeOption: String, AppEnum, CaseIterable {
+    case oneWeek = "ONE_WEEK"
+    case oneMonth = "ONE_MONTH"
+    case threeMonths = "THREE_MONTHS"
+    case oneYear = "ONE_YEAR"
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Chart range")
+
+    static let caseDisplayRepresentations: [RangeOption: DisplayRepresentation] = [
+        .oneWeek: "1 week", .oneMonth: "1 month", .threeMonths: "3 months", .oneYear: "1 year",
+    ]
+
+    static let fallback = RangeOption.oneMonth
+}
+
 struct MarketRateIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Market"
-    static var description = IntentDescription("Live exchange rate for one pair.")
+    static var description = IntentDescription("A small converter for one pair: the amount in the base currency with the chart of the range.")
 
     @Parameter(title: "Market")
     var pair: PairOption?
 
+    @Parameter(title: "Theme", default: ThemeOption.graphite)
+    var theme: ThemeOption?
+
+    @Parameter(title: "Amount", default: .thousand)
+    var amount: AmountOption?
+
+    @Parameter(title: "Chart range", default: .oneMonth)
+    var range: RangeOption?
+
+    init() {}
+}
+
+// MARK: - Refresh (the Large layout's disc — fetches and repaints itself)
+
+/// The refresh disc's action: fetches the pair's latest rate directly and
+/// repaints every market widget from the refreshed snapshot.
+struct RefreshMarketIntent: AppIntent {
+    static var title: LocalizedStringResource = "Refresh"
+    static var description = IntentDescription("Fetch the latest rate.")
+
+    @Parameter(title: "Base")
+    var base: String?
+
+    @Parameter(title: "Quote")
+    var quote: String?
+
     init() {}
 
-    init(pair: PairOption) {
-        self.pair = pair
+    init(base: String, quote: String) {
+        self.base = base
+        self.quote = quote
     }
+
+    func perform() async throws -> some IntentResult {
+        guard let base, let quote else { return .result() }
+        if let rate = await fetchRate(base: base, quote: quote) {
+            var snapshots = Array(readSnapshots().values)
+            if let index = snapshots.firstIndex(where: { $0.base == base && $0.quote == quote }) {
+                let previous = snapshots[index]
+                snapshots[index] = WidgetSnapshotDTO(
+                    base: base, quote: quote, rate: rate,
+                    prevClose: previous.prevClose, fetchedAt: Date().timeIntervalSince1970 * 1000,
+                )
+            } else {
+                snapshots.append(WidgetSnapshotDTO(
+                    base: base, quote: quote, rate: rate,
+                    prevClose: nil, fetchedAt: Date().timeIntervalSince1970 * 1000,
+                ))
+            }
+            if let data = try? JSONEncoder().encode(snapshots) {
+                appGroupDefaults()?.set(data, forKey: snapshotsKey)
+            }
+            WidgetCenter.shared.reloadTimelines(ofKind: "MarketRate")
+        }
+        return .result()
+    }
+}
+
+// MARK: - Timeline
+
+struct MarketEntry: TimelineEntry {
+    let date: Date
+    let base: String
+    let quote: String
+    let amount: Double
+    let theme: WidgetThemeColors
+    let rangeDays: Int
+    let rangeName: String
+    let snapshot: WidgetSnapshotDTO?
+    let series: WidgetSeriesDTO?
+    var family: WidgetFamily = .systemSmall
+    var isPlaceholder = false
 }
 
 struct MarketRateProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> MarketEntry {
-        MarketEntry(date: Date(), base: "USD", quote: "EUR", rate: nil, prevClose: nil, isPlaceholder: true)
-    }
-
-    func entry(for configuration: MarketRateIntent) async -> MarketEntry {
-        let option = configuration.pair ?? PairOption.fallback
-        var snapshot = readSnapshots()["\(option.base)/\(option.quote)"]
-        if snapshot == nil {
-            // no cached snapshot in the App Group — one direct fetch
-            if let rate = await fetchRate(base: option.base, quote: option.quote) {
-                snapshot = WidgetSnapshotDTO(
-                    base: option.base, quote: option.quote,
-                    rate: rate, prevClose: nil, fetchedAt: Date().timeIntervalSince1970 * 1000
-                )
-            }
-        }
-        return MarketEntry(
-            date: Date(),
-            base: option.base,
-            quote: option.quote,
-            rate: snapshot?.rate,
-            prevClose: snapshot?.prevClose
+        MarketEntry(
+            date: Date(), base: "USD", quote: "EUR", amount: 1000,
+            theme: ThemeOption.graphite.colors, rangeDays: 30, rangeName: RangeOption.fallback.rawValue,
+            snapshot: nil, series: nil, isPlaceholder: true,
         )
     }
 
+    /// Snapshot + series for the configured pair: the App Group's cached
+    /// store first, one direct fetch when nothing is cached yet.
+    private func resolve(configuration: MarketRateIntent, family: WidgetFamily, date: Date = Date()) async -> MarketEntry {
+        let option = configuration.pair ?? PairOption.fallback
+        let range = configuration.range ?? RangeOption.fallback
+        var snapshot = readSnapshots()["\(option.base)/\(option.quote)"]
+        if snapshot == nil, let rate = await fetchRate(base: option.base, quote: option.quote) {
+            snapshot = WidgetSnapshotDTO(
+                base: option.base, quote: option.quote,
+                rate: rate, prevClose: nil, fetchedAt: Date().timeIntervalSince1970 * 1000,
+            )
+        }
+        let allSeries = readSeries()
+        let series = allSeries.first { $0.base == option.base && $0.quote == option.quote && $0.range == range.rawValue }
+            ?? allSeries.first { $0.base == option.base && $0.quote == option.quote }
+        return MarketEntry(
+            date: date,
+            base: option.base, quote: option.quote,
+            amount: (configuration.amount ?? .thousand).value,
+            theme: (configuration.theme ?? .graphite).colors,
+            rangeDays: 30, rangeName: range.rawValue,
+            snapshot: snapshot, series: series, family: family,
+        )
+    }
+
+    func entry(for configuration: MarketRateIntent) async -> MarketEntry {
+        await resolve(configuration: configuration, family: .systemSmall)
+    }
+
     func snapshot(for configuration: MarketRateIntent, in context: Context) async -> MarketEntry {
-        await entry(for: configuration)
+        await resolve(configuration: configuration, family: context.family)
     }
 
     func timeline(for configuration: MarketRateIntent, in context: Context) async -> Timeline<MarketEntry> {
         let option = configuration.pair ?? PairOption.fallback
         reportActive(pair: option.rawValue)
-        // hourly entries for the next ~6h — inside the WidgetKit budget
-        var entries: [MarketEntry] = []
-        for hour in 0..<6 {
-            let entry = await entry(for: configuration)
-            entries.append(
-                MarketEntry(
-                    date: Calendar.current.date(byAdding: .hour, value: hour, to: Date())!,
-                    base: entry.base, quote: entry.quote,
-                    rate: entry.rate, prevClose: entry.prevClose
-                )
-            )
-        }
-        return Timeline(entries: entries, policy: .after(Calendar.current.date(byAdding: .hour, value: 6, to: Date())!))
+        // one entry per reload — the hourly reload re-fetches, and the app's
+        // own refreshes push fresher snapshots into the App Group store
+        let entry = await resolve(configuration: configuration, family: context.family, date: Date())
+        return Timeline(
+            entries: [entry],
+            policy: .after(Calendar.current.date(byAdding: .hour, value: 1, to: Date())!),
+        )
     }
 }
 
-// MARK: - Views (prEnT sketch: rounded card, dark surface, palette accents)
+// MARK: - The converter's words (localized like the Android widget)
+
+/// "to" / "Low" / "High" in the phone's language — the same words the
+/// Android widget writes (app strings, mirrored here).
+func converterWords() -> (connector: String, low: String, high: String) {
+    let code = Locale.current.language.languageCode?.identifier ?? "en"
+    switch code {
+    case "de": return ("in", "Tief", "Hoch")
+    case "ar": return ("إلى", "الأدنى", "الأعلى")
+    case "it": return ("in", "Min", "Max")
+    case "es": return ("a", "Mín", "Máx")
+    case "pt": return ("para", "Mín", "Máx")
+    default: return ("to", "Low", "High")
+    }
+}
+
+// MARK: - Views (the reference design: a small converter with the chart)
 
 struct MarketRateEntryView: View {
     let entry: MarketEntry
 
-    // iOS tinted/accented widget modes swap our dark surface for a system
-    // tinted background — fixed white text becomes invisible. Use semantic
-    // colors there and only paint the dark theme in full-color mode.
+    // iOS tinted/accented widget modes swap our surface for a system tint —
+    // fixed theme colors would turn invisible. Use semantic colors there
+    // and only paint the chosen theme in full-color mode.
     @Environment(\.widgetRenderingMode) private var renderingMode
 
-    private var surface: Color { Color(red: 42 / 255, green: 42 / 255, blue: 42 / 255) }
-    private var textPrimary: Color { renderingMode == .fullColor ? Color(red: 229 / 255, green: 226 / 255, blue: 225 / 255) : .primary }
-    private var textSecondary: Color { renderingMode == .fullColor ? Color(red: 197 / 255, green: 198 / 255, blue: 205 / 255) : .secondary }
-    private var positive: Color { renderingMode == .fullColor ? Color(red: 78 / 255, green: 222 / 255, blue: 163 / 255) : .primary }
-    private var negative: Color { renderingMode == .fullColor ? Color(red: 255 / 255, green: 180 / 255, blue: 171 / 255) : .primary }
-
     var body: some View {
-        VStack(spacing: 6) {
-            Text("\(entry.base)/\(entry.quote)")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(entry.rate.map { rateText($0) } ?? "…")
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            if let delta = entry.deltaPercent {
-                Text(String(format: "%@ %.2f%%", delta >= 0 ? "▲ +" : "▼ -", abs(delta)))
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(delta >= 0 ? positive : negative)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(
-                        (delta >= 0 ? positive : negative).opacity(0.15),
-                        in: RoundedRectangle(cornerRadius: 10)
-                    )
-            } else if entry.isPlaceholder {
-                Text("Add from app")
-                    .font(.system(size: 9))
-                    .foregroundStyle(textSecondary.opacity(0.6))
+        let colors = ResolvedColors(theme: entry.theme, renderingMode: renderingMode)
+        Group {
+            if entry.isPlaceholder {
+                PlaceholderView(colors: colors)
+            } else {
+                MarketCardBody(entry: entry, colors: colors)
             }
         }
         .widgetURL(URL(string: "sovereign://history?base=\(entry.base)&quote=\(entry.quote)"))
     }
+}
 
-    private func rateText(_ value: Double) -> String {
-        let decimals: Int
-        switch value {
-        case 100...: decimals = 2
-        case 1..<100: decimals = 4
-        case 0.01..<1: decimals = 5
-        default: decimals = 7
+/// The theme's colors — or the system's semantic ones in tinted/accented mode.
+struct ResolvedColors {
+    let textPrimary: Color
+    let textSecondary: Color
+    let textMuted: Color
+    let accent: Color
+    let negative: Color
+    let surface: Color
+    let panel: Color
+    let control: Color
+    let chartLine: Color
+    let chartFill: Color
+
+    init(theme: WidgetThemeColors, renderingMode: WidgetRenderingMode) {
+        if renderingMode == .fullColor {
+            textPrimary = theme.textPrimary
+            textSecondary = theme.textSecondary
+            textMuted = theme.textMuted
+            accent = theme.accent
+            negative = theme.negative
+            surface = theme.surface
+            panel = theme.panel
+            control = theme.control
+            chartLine = theme.accent
+            chartFill = theme.chartFill
+        } else {
+            textPrimary = .primary
+            textSecondary = .secondary
+            textMuted = .secondary.opacity(0.7)
+            accent = .primary
+            negative = .primary
+            surface = .clear
+            panel = .clear
+            control = .clear
+            chartLine = .primary
+            chartFill = .primary.opacity(0.12)
         }
-        return String(format: "%.\(decimals)f", value)
     }
 }
+
+private struct PlaceholderView: View {
+    let colors: ResolvedColors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("…")
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(colors.textPrimary)
+            Text("Add from app")
+                .font(.system(size: 9))
+                .foregroundStyle(colors.textMuted)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+}
+
+/// One render: the plan decides the arrangement, the views draw it —
+/// mirroring the Android `MarketRateWidget` layouts branch for branch.
+private struct MarketCardBody: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+
+    var body: some View {
+        GeometryReader { proxy in
+            let widthDp = Int(proxy.size.width)
+            let heightDp = Int(proxy.size.height)
+            let contentHeight = heightDp - 2 * WidgetLayout.paddingVerticalDp
+            let sizeClass = WidgetLayout.sizeClassOf(widthDp: widthDp, contentHeightDp: contentHeight)
+            let labels = makeLabels(widthDp: widthDp, contentHeightDp: contentHeight)
+            let config = WidgetConfigDTO(
+                base: entry.base, quote: entry.quote,
+                amount: entry.amount, unitName: nil, themeName: nil,
+            )
+            let drawable = drawableElements(config: config, sizeClass: sizeClass, labels: labels)
+            let plan = WidgetLayout.plan(
+                elements: drawable,
+                widthDp: widthDp,
+                contentHeightDp: contentHeight,
+                labels: widgetLayoutLabels(labels),
+                fontScale: 1.0,
+            )
+            body(for: plan, widthDp: widthDp, heightDp: heightDp, labels: labels)
+                .padding(.horizontal, CGFloat(WidgetLayout.paddingHorizontalDp))
+                .padding(.vertical, CGFloat(WidgetLayout.paddingVerticalDp))
+        }
+    }
+
+    // ---- resolution ---------------------------------------------------------
+
+    private func makeLabels(widthDp: Int, contentHeightDp: Int) -> WidgetLabels {
+        let words = converterWords()
+        let snapshot = entry.snapshot ?? WidgetSnapshotDTO(
+            base: entry.base, quote: entry.quote,
+            rate: 1, prevClose: nil, fetchedAt: Date().timeIntervalSince1970 * 1000,
+        )
+        let series = seriesFor(rangeName: entry.rangeName)
+        let labels = WidgetLabels(
+            config: WidgetConfigDTO(
+                base: entry.base, quote: entry.quote,
+                amount: entry.amount, unitName: nil, themeName: nil,
+            ),
+            snapshot: snapshot,
+            series: series,
+            quoteSymbol: currencySymbol(code: entry.quote, localeIdentifier: Locale.current.identifier),
+        )
+        return labels
+    }
+
+    private func seriesFor(rangeName: String) -> WidgetSeriesDTO? {
+        let all = readSeries()
+        return all.first { $0.base == entry.base && $0.quote == entry.quote && $0.range == rangeName }
+            ?? all.first { $0.base == entry.base && $0.quote == entry.quote }
+    }
+
+    /// The elements that have their data right now (Kotlin `marketWidgetPlan`'s
+    /// data filter): the chart and the low/high need a series, the day change
+    /// a previous close, the inverse a rate above zero.
+    private func drawableElements(config: WidgetConfigDTO, sizeClass: WidgetSizeClass, labels: WidgetLabels) -> [WidgetElement] {
+        let series = seriesFor(rangeName: entry.rangeName)
+        let hasSeries = (series?.points.count ?? 0) >= 2
+        let snapshot = entry.snapshot
+        return config.effectiveElements(sizeClass).filter { element in
+            switch element {
+            case .chart, .periodHighLow: return hasSeries
+            case .dayChange: return labels.dayDeltaPercent != nil
+            case .inverseRate: return snapshot.map { $0.rate > 0 } ?? false
+            default: return true
+            }
+        }
+    }
+
+    private func widgetLayoutLabels(_ labels: WidgetLabels) -> WidgetLayoutLabels {
+        let words = converterWords()
+        let date = DateUtils.dayLabel(isoDay: labels.lastDay, epochMillis: 0, locale: .current)
+        return WidgetLayoutLabels(
+            rate: labels.rate,
+            amount: labels.amount,
+            dayChange: labels.dayDeltaPercent.map { formatWidgetPercent($0) },
+            date: date,
+            inverse: labels.inverse,
+            low: labels.low,
+            high: labels.high,
+            lowLabel: words.low,
+            highLabel: words.high,
+        )
+    }
+
+    // ---- the layouts --------------------------------------------------------
+
+    @ViewBuilder
+    private func body(for plan: WidgetLayoutPlan, widthDp: Int, heightDp: Int, labels: WidgetLabels) -> some View {
+        switch plan.sizeClass {
+        case .small:
+            SmallBody(entry: entry, colors: colors, plan: plan, labels: labels)
+        case .wide:
+            WideBody(entry: entry, colors: colors, plan: plan, widthDp: widthDp, labels: labels)
+        case .large:
+            LargeBody(entry: entry, colors: colors, plan: plan, labels: labels)
+        }
+    }
+}
+
+// ---- the shared pieces ------------------------------------------------------
+
+/// The pair label, the big converted number and what belongs under it.
+private struct TextsColumn: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+    let words: (connector: String, low: String, high: String)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if plan.visible.contains(.pair) {
+                Text("\(entry.base) \(words.connector) \(entry.quote)")
+                    .font(.system(size: CGFloat(plan.pairSp), weight: .regular))
+                    .foregroundStyle(colors.textSecondary)
+                    .lineLimit(1)
+            }
+            RateText(colors: colors, plan: plan, labels: labels)
+            if plan.metaRow {
+                MetaLine(entry: entry, colors: colors, plan: plan, labels: labels)
+            } else {
+                StackedMeta(entry: entry, colors: colors, plan: plan, labels: labels)
+            }
+            InverseText(colors: colors, plan: plan, labels: labels)
+        }
+    }
+}
+
+/// The chart with the low and the high under it — or, without a chart, the
+/// low and the high alone.
+private struct UnderTheTexts: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+    let words: (connector: String, low: String, high: String)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if plan.hasChart {
+                Spacer().frame(height: CGFloat(WidgetLayout.gapDp))
+                SparklineView(
+                    values: entry.series?.points.map { $0.rate } ?? [],
+                    lineColor: (entry.series?.isRising ?? true) ? colors.chartLine : colors.negative,
+                    fillColor: (entry.series?.isRising ?? true) ? colors.chartFill : colors.negative.opacity(0.35),
+                )
+                .frame(width: CGFloat(plan.chartWidthDp), height: CGFloat(plan.chartHeightDp))
+            }
+            LowHighBlock(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+        }
+    }
+}
+
+/// Large: the pair label with the refresh disc at the end of its row.
+private struct HeaderRow: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let words: (connector: String, low: String, high: String)
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("\(entry.base) \(words.connector) \(entry.quote)")
+                .font(.system(size: CGFloat(plan.pairSp), weight: .regular))
+                .foregroundStyle(colors.textSecondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if plan.showsRefresh {
+                Button(intent: RefreshMarketIntent(base: entry.base, quote: entry.quote)) {
+                    ZStack {
+                        Circle().fill(colors.control)
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: CGFloat(WidgetLayout.refreshIconDp - 4), weight: .semibold))
+                            .foregroundStyle(colors.textPrimary)
+                    }
+                    .frame(width: CGFloat(WidgetLayout.refreshButtonDp), height: CGFloat(WidgetLayout.refreshButtonDp))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+private struct RateText: View {
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        Text(labels.rate)
+            .font(.system(size: CGFloat(plan.rateSp), weight: .bold))
+            .foregroundStyle(colors.textPrimary)
+            .lineLimit(1)
+    }
+}
+
+private struct AmountText: View {
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        Text(labels.amount)
+            .font(.system(size: CGFloat(plan.amountSp), weight: .regular))
+            .foregroundStyle(colors.textSecondary)
+            .lineLimit(1)
+    }
+}
+
+/// "0.10% ↑" — the change without its sign; the arrow carries it. The arrow
+/// is drawn, not typed: the glyph is missing from some phones' fonts.
+private struct DayChangeText: View {
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        if let delta = labels.dayDeltaPercent {
+            HStack(spacing: CGFloat(WidgetLayout.chipArrowGapDp)) {
+                Text(formatWidgetPercent(delta) + "%")
+                    .font(.system(size: CGFloat(plan.textSp), weight: .bold))
+                    .foregroundStyle(delta >= 0 ? colors.accent : colors.negative)
+                DayChangeArrow(
+                    rising: delta >= 0,
+                    side: CGFloat(plan.arrowDp),
+                    color: delta >= 0 ? colors.accent : colors.negative,
+                )
+            }
+        }
+    }
+}
+
+private struct DateText: View {
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        Text(labels.lastDay.flatMap { DateUtils.dayLabel(isoDay: $0, epochMillis: 0, locale: .current) } ?? "")
+            .font(.system(size: CGFloat(plan.dateSp), weight: .regular))
+            .foregroundStyle(colors.textMuted)
+    }
+}
+
+private struct InverseText: View {
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        if plan.visible.contains(.inverseRate) {
+            Text(labels.inverse ?? "")
+                .font(.system(size: CGFloat(plan.smallSp), weight: .regular))
+                .foregroundStyle(colors.textSecondary)
+                .lineLimit(plan.inverseRateLines)
+                .padding(.top, CGFloat(WidgetLayout.gapDp))
+        }
+    }
+}
+
+/// One line: the amount, the day change, the date.
+private struct MetaLine: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        HStack(spacing: CGFloat(WidgetLayout.metaGapDp)) {
+            AmountText(colors: colors, plan: plan, labels: labels)
+            if plan.visible.contains(.dayChange) {
+                Spacer().frame(width: CGFloat(WidgetLayout.metaGapDp))
+                DayChangeText(colors: colors, plan: plan, labels: labels)
+            }
+            if plan.visible.contains(.date) {
+                Spacer().frame(width: CGFloat(WidgetLayout.metaGapDp))
+                DateText(colors: colors, plan: plan, labels: labels)
+            }
+        }
+    }
+}
+
+/// Stacked: the amount, then the day change and the date on their own lines.
+private struct StackedMeta: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AmountText(colors: colors, plan: plan, labels: labels)
+            // on the small card the lines under the amount get air above them
+            let gap = plan.sizeClass == .small ? WidgetLayout.gapDp : 0
+            if plan.visible.contains(.dayChange) {
+                Spacer().frame(height: CGFloat(gap))
+                DayChangeText(colors: colors, plan: plan, labels: labels)
+            }
+            if plan.visible.contains(.date) {
+                Spacer().frame(height: CGFloat(WidgetLayout.gapDp))
+                DateText(colors: colors, plan: plan, labels: labels)
+            }
+        }
+    }
+}
+
+/// The range's low and high. Two label-over-value columns when they fit
+/// side by side; on a narrow widget "Low …… €40.85" rows instead.
+private struct LowHighBlock: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+    let words: (connector: String, low: String, high: String)
+
+    var body: some View {
+        if plan.visible.contains(.periodHighLow), let low = labels.low, let high = labels.high {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer().frame(height: CGFloat(WidgetLayout.gapDp))
+                if plan.highLowRows {
+                    LowHighRow(label: words.low, value: low, colors: colors, plan: plan)
+                    LowHighRow(label: words.high, value: high, colors: colors, plan: plan)
+                } else {
+                    HStack(spacing: CGFloat(WidgetLayout.highLowGapDp)) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            LowHighLabel(words.low, colors: colors, plan: plan)
+                            LowHighValue(low, colors: colors, plan: plan)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            LowHighLabel(words.high, colors: colors, plan: plan)
+                            LowHighValue(high, colors: colors, plan: plan)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct LowHighRow: View {
+    let label: String
+    let value: String
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(label)
+                .font(.system(size: CGFloat(plan.smallSp), weight: .regular))
+                .foregroundStyle(colors.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(value)
+                .font(.system(size: CGFloat(plan.valueSp), weight: .bold))
+                .foregroundStyle(colors.textPrimary)
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct LowHighLabel: View {
+    let label: String
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+
+    init(_ label: String, colors: ResolvedColors, plan: WidgetLayoutPlan) {
+        self.label = label
+        self.colors = colors
+        self.plan = plan
+    }
+
+    var body: some View {
+        Text(label)
+            .font(.system(size: CGFloat(plan.smallSp), weight: .regular))
+            .foregroundStyle(colors.textMuted)
+    }
+}
+
+private struct LowHighValue: View {
+    let value: String
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+
+    init(_ value: String, colors: ResolvedColors, plan: WidgetLayoutPlan) {
+        self.value = value
+        self.colors = colors
+        self.plan = plan
+    }
+
+    var body: some View {
+        Text(value)
+            .font(.system(size: CGFloat(plan.valueSp), weight: .bold))
+            .foregroundStyle(colors.textPrimary)
+            .lineLimit(1)
+    }
+}
+
+/// The quick amounts panel: four presets with each converted at the current rate.
+private struct QuickAmountsPanel: View {
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(WidgetLayout.panelGapDp)) {
+            ForEach(labels.quickRows, id: \.preset) { row in
+                HStack(spacing: 0) {
+                    Text(row.preset)
+                        .font(.system(size: CGFloat(plan.panelLabelSp), weight: .regular))
+                        .foregroundStyle(colors.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(row.value)
+                        .font(.system(size: CGFloat(plan.panelValueSp), weight: .bold))
+                        .foregroundStyle(colors.textPrimary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.horizontal, CGFloat(WidgetLayout.panelPaddingDp))
+        .padding(.vertical, CGFloat(WidgetLayout.panelPaddingDp))
+        .background(colors.panel)
+        .clipShape(RoundedRectangle(cornerRadius: CGFloat(WidgetLayout.panelCornerDp)))
+    }
+}
+
+// ---- the three layouts ------------------------------------------------------
+
+/// Small: everything stacks and the chart takes what is left; without a
+/// chart the block sits in the middle of the cell.
+private struct SmallBody: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+    let words: (connector: String, low: String, high: String) = converterWords()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TextsColumn(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+            UnderTheTexts(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: plan.hasChart ? .top : .center)
+    }
+}
+
+/// Wide: the chart in a column right of the texts; without a chart, the
+/// quick amounts panel is what stands beside them; a cell too short for
+/// the pair label shows the big number and one line under it.
+private struct WideBody: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let widthDp: Int
+    let labels: WidgetLabels
+    let words: (connector: String, low: String, high: String) = converterWords()
+
+    var body: some View {
+        Group {
+            if plan.chartBesideTexts {
+                HStack(alignment: .top, spacing: 0) {
+                    TextsColumn(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer().frame(width: CGFloat(WidgetLayout.columnGapDp))
+                    VStack(alignment: .leading, spacing: 0) {
+                        UnderTheTexts(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+                    }
+                    .frame(width: CGFloat(plan.chartWidthDp))
+                }
+            } else if plan.panelBesideTexts {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top, spacing: 0) {
+                        TextsColumn(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Spacer().frame(width: CGFloat(WidgetLayout.columnGapDp))
+                        QuickAmountsPanel(colors: colors, plan: plan, labels: labels)
+                            .frame(width: CGFloat(WidgetLayout.panelWidthDp))
+                    }
+                    LowHighBlock(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    TextsColumn(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+                    LowHighBlock(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// Large: everything stacks under a header with the refresh disc.
+private struct LargeBody: View {
+    let entry: MarketEntry
+    let colors: ResolvedColors
+    let plan: WidgetLayoutPlan
+    let labels: WidgetLabels
+    let words: (connector: String, low: String, high: String) = converterWords()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HeaderRow(entry: entry, colors: colors, plan: plan, words: words)
+            RateText(colors: colors, plan: plan, labels: labels)
+            MetaLine(entry: entry, colors: colors, plan: plan, labels: labels)
+            InverseText(colors: colors, plan: plan, labels: labels)
+            UnderTheTexts(entry: entry, colors: colors, plan: plan, labels: labels, words: words)
+            if plan.visible.contains(.quickAmounts) {
+                Spacer().frame(height: CGFloat(WidgetLayout.gapDp))
+                QuickAmountsPanel(colors: colors, plan: plan, labels: labels)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+// MARK: - Widget
 
 struct MarketRateWidget: Widget {
     var body: some WidgetConfiguration {
@@ -250,11 +919,11 @@ struct MarketRateWidget: Widget {
             MarketRateEntryView(entry: entry)
                 .containerBackground(for: .widget) {
                     // tinted/accented modes supply their own background
-                    Color(red: 42 / 255, green: 42 / 255, blue: 42 / 255)
+                    entry.theme.surface
                 }
         }
-        .configurationDisplayName("Market rate")
-        .description("Live exchange rate for one pair.")
-        .supportedFamilies([.systemSmall])
+        .configurationDisplayName("Market converter")
+        .description("A small converter for one pair: the amount with the chart of the range.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
