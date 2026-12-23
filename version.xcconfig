@@ -119,6 +119,12 @@
 //       day change with drawn arrow), configurable pair + theme + amount +
 //       chart range in the widget setup, and an interactive refresh disc on
 //       the Large size. SHIPPED: ios-v0.21.3+111 (TestFlight 111).
+//  VERSION POLICY (user, Dec 23 2026): fix releases stay on the CURRENT
+//       marketing version — **0.21.4 until the user provides the next
+//       version**. Only the build number increments per release: Android =
+//       Play's highest +1..3 (`script/check-play-version.py`), iOS = above
+//       ASC's highest. Tags read `app-v0.21.4+NN` / `ios-v0.21.4+NN` —
+//       do NOT bump to 0.21.3/0.21.5-style versions per fix.
 //  0.21.4 (Dec 23 2026): iOS widget data-path fix (the 0.21.3 rebuild drew
 //       "1 TND" from a fake sample and had no chart): the app now fetches
 //       snapshots + series for the placed pairs into the App Group
