@@ -44,6 +44,11 @@ class WidgetsRepository(
     private val currencyApi: CurrencyApi,
     private val store: WidgetSnapshotStore,
     private val storage: ISessionStorage? = null,
+    /** Pairs currently placed on the home screen (iOS: detection-by-render;
+     *  Android: empty — configured widgets already carry their pairs). */
+    private val placedPairsProvider: () -> List<Pair<String, String>> = {
+        dali.hamza.shared.platform.createWidgetsHostBridge().activeWidgetPairs()
+    },
 ) {
 
     fun configs(): List<WidgetConfig> = store.readConfigs()
@@ -162,7 +167,11 @@ class WidgetsRepository(
                 ?: s.getMarketPreferences().filter { it != base }
             quotes.map { base to it }
         }.orEmpty()
-        if (configs.isEmpty() && defaultGridPairs.isEmpty()) {
+        // pairs the host reports as placed (iOS: detection-by-render) — the
+        // WidgetKit extension has no data path of its own, so the app
+        // fetches what its home-screen widgets show
+        val placedPairs = runCatching { placedPairsProvider() }.getOrDefault(emptyList())
+        if (configs.isEmpty() && defaultGridPairs.isEmpty() && placedPairs.isEmpty()) {
             // nothing left to draw a chart for — do not keep stale lines around
             if (store.readSeries().isNotEmpty()) {
                 store.saveSeries(emptyList())
@@ -174,16 +183,12 @@ class WidgetsRepository(
         val now = currentEpochMillis()
         val yesterday = isoDateOf(now - DAY_MS)
         val sessionBase = storage?.getCurrency()
-        val wanted = (
-            configs.filterNot { it.removed }.map { config ->
-                // gold "follow" configs (blank quote) track the app's base
-                if (config.type == WidgetType.GOLD) {
-                    config.base to resolveGoldQuote(config, sessionBase)
-                } else {
-                    config.base to config.quote
-                }
-            } + defaultGridPairs
-            ).distinct()
+        val wanted = wantedWidgetPairs(
+            configs = configs,
+            defaultGridPairs = defaultGridPairs,
+            placedPairs = placedPairs,
+            sessionBase = sessionBase,
+        )
 
         val out = fetchSnapshots(currencyApi, wanted, now, yesterday)
         if (out.isNotEmpty()) {
@@ -191,7 +196,7 @@ class WidgetsRepository(
             storeChanged()
         }
         // the chart lines ride the same pass — before the widgets re-render
-        runCatching { refreshSeriesFor(configs.filterNot { it.removed }, now) }
+        runCatching { refreshSeriesFor(configs.filterNot { it.removed }, placedPairs, now) }
         Napier.i(tag = TAG) { "refreshed ${out.size}/${wanted.size} widget snapshot(s)" }
         return out
     }
@@ -205,12 +210,16 @@ class WidgetsRepository(
         fetchSnapshots(currencyApi, listOf(base to quote), now, isoDateOf(now - DAY_MS)).firstOrNull()
     }.getOrNull()
 
-    /** Refresh the chart series of every widget that shows one. */
-    private suspend fun refreshSeriesFor(active: List<WidgetConfig>, now: Long) {
+    /** Refresh the chart series of every widget that shows one, plus the placed pairs (1-month window). */
+    private suspend fun refreshSeriesFor(
+        active: List<WidgetConfig>,
+        placedPairs: List<Pair<String, String>> = emptyList(),
+        now: Long,
+    ) {
         val stored = store.readSeries()
-        val wanted = active.filter { it.wantsSeries }
-            .map { SeriesKey(it.base, it.quote, it.chartRange) }
-            .toSet()
+        val wanted = (active.filter { it.wantsSeries }
+            .map { SeriesKey(it.base, it.quote, it.chartRange) }.toSet()
+            + placedPairs.map { SeriesKey(it.first, it.second, WidgetChartRange.ONE_MONTH) }.toSet())
         if (wanted.isEmpty() && stored.isEmpty()) return
         val next = refreshSeries(currencyApi, stored, wanted, now)
         if (next != stored) {
@@ -224,6 +233,28 @@ class WidgetsRepository(
         const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }
+
+/**
+ * The distinct pairs one refresh pass fetches: configured widget pairs
+ * (gold "follow" configs track the app's base), the default grid's pairs
+ * (base + favourites/market preferences) and the pairs placed on the home
+ * screen — deduplicated, gold resolution applied.
+ */
+internal fun wantedWidgetPairs(
+    configs: List<WidgetConfig>,
+    defaultGridPairs: List<Pair<String, String>>,
+    placedPairs: List<Pair<String, String>>,
+    sessionBase: String?,
+): List<Pair<String, String>> = (
+    configs.filterNot { it.removed }.map { config ->
+        // gold "follow" configs (blank quote) track the app's base
+        if (config.type == WidgetType.GOLD) {
+            config.base to resolveGoldQuote(config, sessionBase)
+        } else {
+            config.base to config.quote
+        }
+    } + defaultGridPairs + placedPairs
+    ).distinct()
 
 /**
  * One snapshot per pair, best-effort (internal for tests — no store).

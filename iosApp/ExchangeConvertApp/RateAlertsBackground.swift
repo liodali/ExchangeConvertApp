@@ -57,6 +57,19 @@ enum RateAlertsBackground {
         )
     }
 
+    /// Widgets: refresh the App Group store (placed pairs' snapshots +
+    /// series) off the main thread, then reload the WidgetKit timelines
+    /// over the fresh store.
+    static func refreshWidgets() {
+        DispatchQueue.global().async {
+            WidgetRefreshBridgeKt.refreshWidgetData(onDone: { _ in
+                DispatchQueue.main.async {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+            })
+        }
+    }
+
     private static func handle(_ task: BGAppRefreshTask) {
         schedule() // re-arm the next background check right away
         let work = DispatchWorkItem {
@@ -116,6 +129,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
+        // widgets: the store (placed pairs' snapshots + series) refreshes
+        // on cold start and on every foreground from here on
+        RateAlertsBackground.refreshWidgets()
 
         // Server-push rate alerts (Phase 3): foreground presentation +
         // APNs registration. The token arrives asynchronously below; Koin

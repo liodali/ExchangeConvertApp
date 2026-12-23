@@ -115,12 +115,22 @@
 //       the reference design (the Android 0.21.x widget overhaul ported):
 //       three sizes (small/medium/large, resizable) with the shared layout
 //       rule ported to Swift (WidgetLayout.swift), the app-palette themes,
-//       the + - x / ... mini-converter look (chart sparkline, low/high,
-//       quick amounts, day change with drawn arrow), configurable pair +
-//       theme + amount + chart range in the widget setup, and an
-//       interactive refresh disc on the Large size. Data via the App Group
-//       store (snapshots/series/configs JSON) + a direct /latest fallback.
-//       SHIPPED: ios-v0.21.3+111 (TestFlight 111). Android untouched
-//       (Play highest 101). Next sequences: Android 102+, iOS 112+.
-MARKETING_VERSION = 0.21.3
-CURRENT_PROJECT_VERSION = 111
+//       the mini-converter look (chart sparkline, low/high, quick amounts,
+//       day change with drawn arrow), configurable pair + theme + amount +
+//       chart range in the widget setup, and an interactive refresh disc on
+//       the Large size. SHIPPED: ios-v0.21.3+111 (TestFlight 111).
+//  0.21.4 (Dec 23 2026): iOS widget data-path fix (the 0.21.3 rebuild drew
+//       "1 TND" from a fake sample and had no chart): the app now fetches
+//       snapshots + series for the placed pairs into the App Group
+//       (`WidgetsRepository.refreshSnapshots` gained placedPairsProvider →
+//       `createWidgetsHostBridge().activeWidgetPairs()`, shared
+//       `wantedWidgetPairs` helper), the iOS refreshAll actually fetches
+//       before relaying the WidgetKit reload, and it exports the API host +
+//       session token so the extension's fallback fetch runs against the
+//       production backend. The widget shows an honest "…" placeholder when
+//       there is no data, and its setup gains Chart + Min/Max show/hide.
+//       SHIPPED: iOS PROD ios-v0.21.4+112 (TestFlight 112). Android
+//       untouched (Play highest 101). Next sequences: Android 102+,
+//       iOS 113+.
+MARKETING_VERSION = 0.21.4
+CURRENT_PROJECT_VERSION = 112

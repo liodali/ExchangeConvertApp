@@ -47,6 +47,8 @@ struct ExchangeConvertAppApp: App {
             case .active:
                 // rate alerts: one throttled engine pass on foreground
                 RateAlertsBackground.checkNow()
+                // widgets: refresh the App Group store for the placed pairs
+                RateAlertsBackground.refreshWidgets()
             case .background:
                 // re-arm the opportunistic background check
                 RateAlertsBackground.schedule()

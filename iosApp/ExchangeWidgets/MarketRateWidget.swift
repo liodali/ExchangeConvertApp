@@ -10,7 +10,10 @@ let configsKey = "widgets.configs.json"
 let seriesKey = "widgets.series.json"
 let activeKey = "widgets.ios.active.json"
 let marketsKey = "widgets.ios.markets.json"
-let apiHost = "https://exchange-api-staging.op.dev.kahuna.adetify.com"
+let apiHostKey = "widgets.ios.apihost"
+let sessionTokenKey = "widgets.ios.session_token"
+/// Last-resort fetch host (the app exports its real one into the App Group).
+let apiHostFallback = "https://exchange-api-staging.op.dev.kahuna.adetify.com"
 
 /// Report what the system asked us to render — the app's "on your home
 /// screen" list is detection-by-render (iOS has no widget enumeration).
@@ -60,16 +63,35 @@ func readConfiguredPairs() -> [String] {
     return list.map { "\($0.base)/\($0.quote)" }
 }
 
-/// Direct fallback when no snapshot exists yet (no access key needed).
+/// Direct fallback when no snapshot exists yet. The app exports its API
+/// host + session token into the App Group, so this runs against the
+/// production backend with the app's session; the staging host stays the
+/// last resort (it answers without a token).
 func fetchRate(base: String, quote: String) async -> Double? {
-    guard var comps = URLComponents(string: apiHost + "/latest") else { return nil }
+    let defaults = appGroupDefaults()
+    let exportedHost = defaults?.string(forKey: apiHostKey)
+    let token = defaults?.string(forKey: sessionTokenKey)
+    if let exportedHost,
+       let rate = await fetchRate(host: exportedHost, token: token, base: base, quote: quote) {
+        return rate
+    }
+    return await fetchRate(host: apiHostFallback, token: nil, base: base, quote: quote)
+}
+
+private func fetchRate(host: String, token: String?, base: String, quote: String) async -> Double? {
+    guard var comps = URLComponents(string: host + "/latest") else { return nil }
     comps.queryItems = [
         URLQueryItem(name: "base", value: base),
         URLQueryItem(name: "symbol", value: quote),
     ]
     guard let url = comps.url else { return nil }
+    var request = URLRequest(url: url)
+    if let token {
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    }
     struct Response: Codable { let rates: [String: Double]? }
-    guard let (data, _) = try? await URLSession.shared.data(from: url),
+    guard let (data, httpResponse) = try? await URLSession.shared.data(for: request),
+          (httpResponse as? HTTPURLResponse)?.statusCode == 200,
           let rates = (try? JSONDecoder().decode(Response.self, from: data))?.rates
     else { return nil }
     return rates[quote]
@@ -160,6 +182,18 @@ enum RangeOption: String, AppEnum, CaseIterable {
     static let fallback = RangeOption.oneMonth
 }
 
+/// How a toggleable element answers in the widget setup (chart, min/max).
+enum ElementOption: String, AppEnum, CaseIterable {
+    case show = "show"
+    case hide = "hide"
+
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Visibility")
+
+    static let caseDisplayRepresentations: [ElementOption: DisplayRepresentation] = [
+        .show: "Show", .hide: "Hide",
+    ]
+}
+
 struct MarketRateIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Market"
     static var description = IntentDescription("A small converter for one pair: the amount in the base currency with the chart of the range.")
@@ -175,6 +209,12 @@ struct MarketRateIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Chart range", default: .oneMonth)
     var range: RangeOption?
+
+    @Parameter(title: "Chart", default: ElementOption.show)
+    var chart: ElementOption?
+
+    @Parameter(title: "Min / Max", default: ElementOption.show)
+    var highLow: ElementOption?
 
     init() {}
 }
@@ -239,6 +279,8 @@ struct MarketEntry: TimelineEntry {
     let series: WidgetSeriesDTO?
     var family: WidgetFamily = .systemSmall
     var isPlaceholder = false
+    var chartHidden = false
+    var highLowHidden = false
 }
 
 struct MarketRateProvider: AppIntentTimelineProvider {
@@ -272,6 +314,8 @@ struct MarketRateProvider: AppIntentTimelineProvider {
             theme: (configuration.theme ?? .graphite).colors,
             rangeDays: 30, rangeName: range.rawValue,
             snapshot: snapshot, series: series, family: family,
+            chartHidden: (configuration.chart ?? .show) == .hide,
+            highLowHidden: (configuration.highLow ?? .show) == .hide,
         )
     }
 
@@ -325,10 +369,12 @@ struct MarketRateEntryView: View {
     var body: some View {
         let colors = ResolvedColors(theme: entry.theme, renderingMode: renderingMode)
         Group {
-            if entry.isPlaceholder {
+            // no cached snapshot and no fallback rate: show an honest
+            // placeholder instead of inventing a price
+            if entry.isPlaceholder || entry.snapshot == nil {
                 PlaceholderView(colors: colors)
             } else {
-                MarketCardBody(entry: entry, colors: colors)
+                MarketCardBody(entry: entry, snapshot: entry.snapshot!, colors: colors)
             }
         }
         .widgetURL(URL(string: "sovereign://history?base=\(entry.base)&quote=\(entry.quote)"))
@@ -395,6 +441,7 @@ private struct PlaceholderView: View {
 /// mirroring the Android `MarketRateWidget` layouts branch for branch.
 private struct MarketCardBody: View {
     let entry: MarketEntry
+    let snapshot: WidgetSnapshotDTO
     let colors: ResolvedColors
 
     var body: some View {
@@ -403,7 +450,7 @@ private struct MarketCardBody: View {
             let heightDp = Int(proxy.size.height)
             let contentHeight = heightDp - 2 * WidgetLayout.paddingVerticalDp
             let sizeClass = WidgetLayout.sizeClassOf(widthDp: widthDp, contentHeightDp: contentHeight)
-            let labels = makeLabels(widthDp: widthDp, contentHeightDp: contentHeight)
+            let labels = makeLabels(snapshot: snapshot)
             let config = WidgetConfigDTO(
                 base: entry.base, quote: entry.quote,
                 amount: entry.amount, unitName: nil, themeName: nil,
@@ -424,14 +471,9 @@ private struct MarketCardBody: View {
 
     // ---- resolution ---------------------------------------------------------
 
-    private func makeLabels(widthDp: Int, contentHeightDp: Int) -> WidgetLabels {
-        let words = converterWords()
-        let snapshot = entry.snapshot ?? WidgetSnapshotDTO(
-            base: entry.base, quote: entry.quote,
-            rate: 1, prevClose: nil, fetchedAt: Date().timeIntervalSince1970 * 1000,
-        )
+    private func makeLabels(snapshot: WidgetSnapshotDTO) -> WidgetLabels {
         let series = seriesFor(rangeName: entry.rangeName)
-        let labels = WidgetLabels(
+        return WidgetLabels(
             config: WidgetConfigDTO(
                 base: entry.base, quote: entry.quote,
                 amount: entry.amount, unitName: nil, themeName: nil,
@@ -440,7 +482,6 @@ private struct MarketCardBody: View {
             series: series,
             quoteSymbol: currencySymbol(code: entry.quote, localeIdentifier: Locale.current.identifier),
         )
-        return labels
     }
 
     private func seriesFor(rangeName: String) -> WidgetSeriesDTO? {
@@ -450,17 +491,18 @@ private struct MarketCardBody: View {
     }
 
     /// The elements that have their data right now (Kotlin `marketWidgetPlan`'s
-    /// data filter): the chart and the low/high need a series, the day change
-    /// a previous close, the inverse a rate above zero.
+    /// data filter) minus the ones the user hid: the chart and the low/high
+    /// need a series, the day change a previous close, the inverse a rate
+    /// above zero.
     private func drawableElements(config: WidgetConfigDTO, sizeClass: WidgetSizeClass, labels: WidgetLabels) -> [WidgetElement] {
         let series = seriesFor(rangeName: entry.rangeName)
         let hasSeries = (series?.points.count ?? 0) >= 2
-        let snapshot = entry.snapshot
         return config.effectiveElements(sizeClass).filter { element in
+            if element == .chart { return hasSeries && !entry.chartHidden }
+            if element == .periodHighLow { return hasSeries && !entry.highLowHidden }
             switch element {
-            case .chart, .periodHighLow: return hasSeries
             case .dayChange: return labels.dayDeltaPercent != nil
-            case .inverseRate: return snapshot.map { $0.rate > 0 } ?? false
+            case .inverseRate: return snapshot.rate > 0
             default: return true
             }
         }

@@ -2,8 +2,10 @@ package dali.hamza.shared.data.widgets
 
 import dali.hamza.shared.data.network.CurrencyApi
 import dali.hamza.shared.domain.models.WidgetChartRange
+import dali.hamza.shared.domain.models.WidgetConfig
 import dali.hamza.shared.domain.models.WidgetSeries
 import dali.hamza.shared.domain.models.WidgetSeriesPoint
+import dali.hamza.shared.domain.models.WidgetType
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -80,6 +82,30 @@ class WidgetsRepositoryTest {
         assertEquals(3.35, snapshots.single().rate)
         assertEquals("EUR", snapshots.single().base)
         assertEquals("TND", snapshots.single().quote)
+    }
+
+    @Test
+    fun wantedPairsDeduplicateConfigsGridAndPlaced() = runTest {
+        val config = WidgetConfig(id = "1", base = "EUR", quote = "USD")
+        val wanted = wantedWidgetPairs(
+            configs = listOf(config),
+            defaultGridPairs = listOf("EUR" to "GBP"),
+            placedPairs = listOf("EUR" to "TND", "EUR" to "USD"), // USD duplicates the config
+            sessionBase = "EUR",
+        )
+        assertEquals(listOf("EUR" to "USD", "EUR" to "GBP", "EUR" to "TND"), wanted)
+    }
+
+    @Test
+    fun aGoldFollowConfigResolvesToTheSessionBase() = runTest {
+        val config = WidgetConfig(id = "g", type = WidgetType.GOLD, base = "XAU", quote = "") // blank quote = follow
+        val wanted = wantedWidgetPairs(
+            configs = listOf(config),
+            defaultGridPairs = emptyList(),
+            placedPairs = emptyList(),
+            sessionBase = "TND",
+        )
+        assertEquals(listOf("XAU" to "TND"), wanted)
     }
 
     @Test

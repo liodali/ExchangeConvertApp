@@ -2,14 +2,22 @@ package dali.hamza.shared.platform
 
 import dali.hamza.shared.data.favourites.readFavouritePairs
 import dali.hamza.shared.data.storage.ISessionStorage
+import dali.hamza.shared.data.widgets.WidgetsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import org.koin.core.qualifier.named
 import platform.Foundation.NSUserDefaults
 
 private const val APP_GROUP = "group.dali.hamza.ExchangeConvertApp"
 private const val ACTIVE_KEY = "widgets.ios.active.json"
 private const val MARKETS_KEY = "widgets.ios.markets.json"
+private const val API_HOST_KEY = "widgets.ios.apihost"
+private const val SESSION_TOKEN_KEY = "widgets.ios.session_token"
 
 /**
  * Swift hook for the WidgetKit call — the shared framework does not link
@@ -36,7 +44,17 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
 
     override fun refreshAll() {
         exportMarketPairs()
-        IosWidgetRelay.onRefresh?.invoke()
+        exportApiContext()
+        // the WidgetKit extension has no data path of its own: fetch fresh
+        // snapshots + series for the placed pairs into the App Group, then
+        // let the Swift relay reload the timelines over the fresh store
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope.launch {
+            val koin = org.koin.mp.KoinPlatform.getKoin() ?: return@launch
+            val repository = runCatching { koin.get<WidgetsRepository>() }.getOrNull() ?: return@launch
+            runCatching { repository.refreshSnapshots() }
+            IosWidgetRelay.onRefresh?.invoke()
+        }
     }
 
     override fun applyRefreshPolicy(realtime: Boolean) = refreshAll()
@@ -74,6 +92,22 @@ object IosWidgetsHostBridge : WidgetsHostBridge {
                 Json.encodeToString(ListSerializer(String.serializer()), pairs),
                 forKey = MARKETS_KEY,
             )
+        }
+    }
+
+    /**
+     * The widget's direct-fetch fallback runs against the app's own backend
+     * (the session rides along): production requires the Bearer session,
+     * which the extension cannot mint itself. The Swift side reads these.
+     */
+    private fun exportApiContext() {
+        val koin = org.koin.mp.KoinPlatform.getKoin() ?: return
+        val defaults = NSUserDefaults(suiteName = APP_GROUP) ?: return
+        runCatching { koin.get<String>(named("SERVER")) }.getOrNull()?.let { host ->
+            defaults.setObject(host, forKey = API_HOST_KEY)
+        }
+        runCatching { koin.get<ISessionStorage>().getSessionToken() }.getOrNull()?.let { token ->
+            defaults.setObject(token, forKey = SESSION_TOKEN_KEY)
         }
     }
 }
